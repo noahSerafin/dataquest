@@ -6,7 +6,7 @@ import { allBosses } from "../Bosses";
 import { Item, Box, Genie, Gift, Pinata, Pandora, Voucher, Jar, Update2, Update3, Floppy, Life, Cake, Wand, Hourglass, Dupe, Pin, Bed } from "../Items";
 import { rollBoss } from "../helperFunctions";
 import { watch } from "vue";
-import { reapplyTutorialTooltips, showTutorialTip } from "../tutorial";
+import { reapplyTutorialTooltips } from "../tutorial";
 import { Player } from "../Player";
 import type { WorldMap, WorldNode } from "../worldBuilder";
 import { generateWorld, getNodeRow, processSpawnPoints, adjustImportedLevelSpawns } from "../worldBuilder";
@@ -254,9 +254,6 @@ function enterNode(node: WorldNode) {
     }
     if (node.level) {
         props.player.mapProgress = Math.max(0, getNodeRow(node) - 1);
-        if (props.player.difficulty !== 0) {
-            showTutorialTip('board');
-        }
         //just pass the compamy for extra visual styling?
         emit("selectLevel", node.level, node.company, node.difficultyMod, (node.reward + props.player.bonusReward));
     }

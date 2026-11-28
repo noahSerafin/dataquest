@@ -2,6 +2,7 @@
 import type { TutorialStep } from "./tutorialSteps";
 import { allTips } from "./tutorialSteps";
 import { reactive } from "vue";
+import { getSpriteStyle } from "./helperFunctions";
 
 const welcomeTip = allTips.find(tip => tip.id === 'welcome')?.tooltip || "";
 
@@ -21,7 +22,7 @@ export function setTutorialTooltipsDisabled(disabled: boolean) {
 }
 
 
-for (const tip of allTips){//but do this every time the enviroment change
+for (const tip of allTips) {//but do this every time the enviroment change
   //find html element by class = tip.id
 
   //append a new tooltip to element  
@@ -78,16 +79,23 @@ export function applyTutorialTooltips(steps: TutorialStep[]) {
       const helpBtn = document.createElement("button");
       helpBtn.className = "tutorial-help-btn";
       helpBtn.setAttribute("data-step-id", step.id);
-      helpBtn.innerText = "📎";
-      
+      const iconEl = document.createElement("span");
+      Object.assign(iconEl.style, {
+        ...getSpriteStyle(227),
+        width: "30px",
+        height: "30px",
+        display: "inline-block"
+      });
+      helpBtn.appendChild(iconEl);
+
       helpBtn.addEventListener('click', (e) => {
         e.stopPropagation(); // avoid triggering clicks on the target
         tutorialState.message = step.tooltip;
         tutorialState.activeId = step.id;
-        
+
         tutorialState.collapsed = false;
         if (!tutorialState.hasSeenFirst) {
-           tutorialState.hasSeenFirst = true;
+          tutorialState.hasSeenFirst = true;
         }
       });
 

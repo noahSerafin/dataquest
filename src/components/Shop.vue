@@ -119,7 +119,7 @@ const type = ((item: Item) => {
 </script>
 
 <template>
-  <div class="container shop-container"
+  <div id="rogue-shop" class="container shop-container"
     :class="props.cssclass">
     <div class="shop-top">
       <h2>Shop</h2>

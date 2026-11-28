@@ -393,7 +393,7 @@ const Window95: OS = {
     memory: 8,//increase for all ops
     adminSlots: 5,
     blueprints: [scissors, sling, shield],
-    items: [new Voucher, new Mushroom],
+    items: [],
     admins: [new Notepad, new Clippy],
     lives: 3,
     description: 'The intro to cyberspace. Starts at a low security level, and comes with a helpful assistant.'

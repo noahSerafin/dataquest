@@ -2690,6 +2690,9 @@ const endTurn = async () => {
   };
   if (isFirstTurn.value) {
     isFirstTurn.value = false;
+    if (activeSummaryNodeId.value) {
+      appDialogueEvent.value = `turn:2-${activeSummaryNodeId.value}`;
+    }
   }
   player.value.canPlace = true;
   player.value.canMove = true;

@@ -321,10 +321,10 @@ body,
 
 .tutorial-help-btn {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 20px;
-  height: 20px;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border-radius: 50%;
   background: #faeec8;
@@ -343,7 +343,9 @@ body,
 
 .node-map .tutorial-help-btn {
   top: unset;
-  bottom: -8px;
+  left: unset;
+  right: -25px;
+  bottom: -15px;
 }
 
 .shop-container .tutorial-help-btn,

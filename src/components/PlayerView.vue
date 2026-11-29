@@ -6,8 +6,6 @@
     import { Admin } from "../AdminPrograms";
     import ItemView from "./ItemView.vue";
     import BlueprintView from "./BlueprintView.vue";
-    import BlueprintController from "./BlueprintController.vue";
-    import { reapplyTutorialTooltips } from "../tutorial";
     import { playSoundFx, preloadSound, getSpriteStyle } from "../helperFunctions";
     import selectSoundUrl from "../../sfx/select.ogg";
     import cashOutSoundUrl from "../../sfx/cash.ogg";
@@ -75,6 +73,7 @@
     const props = defineProps<{
         player: Player,
         showInventory: boolean,
+        selectedPiece?: PieceBlueprint | any | null,
         isCampaign?: boolean,
         hasPin?: boolean
     }>();
@@ -105,6 +104,8 @@
     );
     
     const emit = defineEmits<{
+        (e: 'selectBlueprint', blueprint: PieceBlueprint): void;
+        (e: 'deselectPiece'): void;
         (e: 'highlightPlacements', blueprint: PieceBlueprint): void;
         (e: 'startPlacementDrag', blueprint: PieceBlueprint): void;
         (e: 'sellBlueprint', id:string):void;
@@ -118,18 +119,11 @@
         (e: 'toggleShop'):void;
     }>();
 
-    const selectedPiece = ref<PieceBlueprint | null>(null)
     const selectedItem = ref<Item | null>(null)
     const selectedAdmin = ref<Item | null>(null)
     
-    function openInventoryController(piece: PieceBlueprint) {///TODO SORT OUT IMPORTS
-        if (selectedPiece.value?.id !== piece.id) {
-            playSoundFx(selectSoundUrl, 1.0);
-        }
-        selectedPiece.value = piece;
-        if(props.player.hasAdmin('Clippy') && props.player.difficulty !== 0){
-            reapplyTutorialTooltips(200);
-        }
+    function openInventoryController(piece: PieceBlueprint) {
+        emit('selectBlueprint', piece);
     }
 
     // Derived/computed properties
@@ -137,33 +131,15 @@
         `${props.player.usedMemory}/${props.player.memory}`
     );
 
-    function handlePlace() {
-        if(selectedPiece.value){
-            emit("highlightPlacements", selectedPiece.value);
-            selectedPiece.value = null
-        }
-    }
-
-    function handleSellBlueprint() {
-        if(selectedPiece.value){
-            emit('sellBlueprint', selectedPiece.value.id);
-            selectedPiece.value = null
-        }
-    }
-
     function onUseItem(item: Item) {
-        if(selectedPiece.value && item.targetType === 'blueprint'){
-            emit("applyItem", { item, id: selectedPiece.value.id })  
+        if(props.selectedPiece && !('tiles' in props.selectedPiece) && item.targetType === 'blueprint'){
+            emit("applyItem", { item, id: props.selectedPiece.id })  
         } else {//not for a blueprint so no id needed, may change later
             console.log('using: ', item.name)
             emit("applyItem", { item, id: '' })  
         }
     }
 
-    function handleClose() {
-        selectedPiece.value = null
-        return;
-    }
     function selectItem(item: Item){
         selectedItem.value = item;
         return;
@@ -254,7 +230,7 @@
         emit("startPlacementDrag", bp)
     }
     function deselectPiece() {
-        selectedPiece.value = null;
+        emit("deselectPiece");
     }
 
     defineExpose({
@@ -398,17 +374,6 @@
                 </li>
             </ul>
         </div>
-        <BlueprintController
-        v-if="selectedPiece"
-        :piece="selectedPiece"
-        mode="inventory"
-        :canBuy="false"
-        :canPlace="player.canPlace && !selectedPiece.isPlaced"
-        :defaultPosition="{ x: 0, y: 0 }"
-        @highlightPlacements="handlePlace"
-        @sell="handleSellBlueprint"
-        @close="handleClose"
-        />
     </div>
     </Teleport>
 </template>

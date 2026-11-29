@@ -96,7 +96,7 @@ const sling = {
     iconID: 8,
     id: crypto.randomUUID(),
     name: "Sling",
-    description: '"A basic ranged program"',
+    description: "A basic ranged program",
     unicode: "U+1F94F",
     maxSize: 2,
     moves: 2,
@@ -222,7 +222,7 @@ const snail = {
     iconID: 9,
     id: crypto.randomUUID(),
     name: "Snail",
-    description: "A slow program that can retract itself to boost its defence",
+    description: "A slow program that can retract itself to double its defence",
     unicode: "U+1F40C",
     color: "#4d3502ff",
     maxSize: 2,
@@ -308,7 +308,7 @@ const aegis = {
     cost: 1,
     immunities: createDefaultStatuses()
 }
-const lance = {
+/*const lance = {
     iconID: 30,
     id: crypto.randomUUID(),
     name: "Lance",
@@ -324,7 +324,7 @@ const lance = {
     isPlaced: false,
     cost: 2,
     immunities: createDefaultStatuses()
-}
+}*/
 const banana = {
     iconID: 1,
     id: crypto.randomUUID(),

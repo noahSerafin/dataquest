@@ -16,7 +16,7 @@ interface Props {
   tiles: Coordinate[]
   foggedTiles: Coordinate[]
   pieces: Piece[]
-  selectedPiece: InstanceType<typeof Piece> | null
+  selectedPiece: InstanceType<typeof Piece> | PieceBlueprint | null
   placementHighlights: Coordinate[]
   placementMode: boolean
   isFirstTurn: boolean
@@ -500,7 +500,8 @@ function resolveMove(
   allMoves: { x: number; y: number; direction: string }[]
 ) {
   // Not confused → behave normally
-  if (!props.selectedPiece?.statuses.confused || allMoves.length <= 1) {
+  const isConfused = props.selectedPiece instanceof Piece && props.selectedPiece.statuses.confused;
+  if (!isConfused || allMoves.length <= 1) {
     emit('movePiece', { x: chosenMove.x, y: chosenMove.y });
   } else {
     // Confused → random valid move
@@ -562,7 +563,7 @@ function resolveMove(
       height: (tileSize - 5) + 'px',
     }" />
     <div v-for="(tile, index) in moveButtons"
-      v-if="(selectedPiece?.team === 'player' && !selectedPiece?.statuses.charmed) || (selectedPiece?.statuses.charmed && selectedPiece?.team === 'enemy')"
+      v-if="(selectedPiece instanceof Piece) && ((selectedPiece.team === 'player' && !selectedPiece.statuses.charmed) || (selectedPiece.statuses.charmed && selectedPiece.team === 'enemy'))"
       :key="index" class="highlight-tile" :class="['move-button', `move-button-${tile.direction}`]"
       v-on:click="resolveMove(tile, moveButtons);" :style="{
         left: (tile.x * tileSize) + 1 + 'px',
@@ -571,7 +572,7 @@ function resolveMove(
         height: (tileSize - 5) + 'px',
       }" />
     <div v-for="(tile, index) in inRangeHighlights" :key="index" :id="`atk-${tile.x}-${tile.y}`"
-      class="highlight-tile red" :class="{ 'disabled-target': selectedPiece?.team === 'enemy' && !selectedPiece?.statuses.charmed }" v-on:click="$emit('damagePieceAt', tile)" :style="{
+      class="highlight-tile red" :class="{ 'disabled-target': (selectedPiece instanceof Piece) && selectedPiece.team === 'enemy' && !selectedPiece.statuses.charmed }" v-on:click="$emit('damagePieceAt', tile)" :style="{
         left: (tile.x * tileSize) + 1 + 'px',
         top: (tile.y * tileSize) + 1 + 'px',
         width: (tileSize - 5) + 'px',

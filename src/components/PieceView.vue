@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import type { Coordinate } from "../types";
+import type { Coordinate, PieceBlueprint } from "../types";
 import { Piece } from "../Pieces";
 import { STATUS_ICONS, STATUS_ICONIDS } from "../statuses";
 import { getSpriteStyle } from "../helperFunctions";
@@ -12,7 +12,7 @@ import { formatVersion, hasVersionSuffix } from "../version";
 const props = withDefaults(
   defineProps<{
     piece: InstanceType<typeof Piece>
-    selectedPiece: InstanceType<typeof Piece> | null
+    selectedPiece: InstanceType<typeof Piece> | PieceBlueprint | null
     tileSize: number//provided by board.vue
     mapTiles?: Coordinate[] // optional when in inventory
     cssclass: string

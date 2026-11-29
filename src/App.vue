@@ -14,8 +14,7 @@ import { rollBoss } from "./helperFunctions.ts";
 import type { AdminTrigger } from "./AdminPrograms";
 import PlayerView from "./components/PlayerView.vue";
 import MessagingSystem from "./components/MessagingSystem.vue";
-import type { Piece } from "./Pieces"
-import { Blackwall, Spawn, Tail, allPieces } from "./Pieces"
+import { Piece, Blackwall, Spawn, Tail, allPieces } from "./Pieces"
 import type { Coordinate, PieceBlueprint, Level, OS, Company } from "./types";
 import { runEnemyStateMachine } from "./Enemy";
 import WorldMap from "./components/WorldMap.vue";
@@ -175,11 +174,11 @@ import MainMenu from "./components/MainMenu.vue";
 import RogueMenu from "./components/RogueMenu.vue";
 import CampaignMenu from "./components/CampaignMenu.vue";
 import WorldEditor from "./components/WorldEditor.vue";
-import PieceController from "./components/PieceController.vue";
+import ControllerContainer from "./components/ControllerContainer.vue";
 import HybridCompiler from "./components/HybridCompiler.vue";
 import Collection from "./components/Collection.vue";
 import SpriteSheet from "./components/SpriteSheet.vue";
-import { applyTutorialTooltips, reapplyTutorialTooltips } from "./tutorial.ts";
+import { applyTutorialTooltips, reapplyTutorialTooltips, clearTooltips, setTutorialTooltipsDisabled } from "./tutorial.ts";
 import { allTips } from "./tutorialSteps.ts";
 import { StorageManager } from "./StorageManager";
 import Altar from "./components/Altar.vue";
@@ -198,6 +197,7 @@ import { sector3 } from "./campaignMaps/sector3.ts";
 import { sector4 } from "./campaignMaps/sector4.ts";
 import { sector5 } from "./campaignMaps/sector5.ts";
 import { sector6 } from "./campaignMaps/sector6.ts";
+import { tutorialDialogue as rogueTutorialDialogue } from "./dialogue/ROGUEtutorial.ts";
 
 
 const testSword = {
@@ -305,6 +305,22 @@ const allCampaignSectors = [sector0, sector1, sector2, sector3, sector4, sector5
 const currentCampaignNodeId = ref<string | null>(null);
 const appDialogueEvent = ref<string | null>(null);
 const messagingSystemRef = ref<InstanceType<typeof MessagingSystem> | null>(null);
+
+const isRogueTutorialActive = computed(() =>
+  currentAppMode.value === 'rogue' &&
+  player.value.difficulty === 0 &&
+  player.value.osunicode === 'U+229E'
+);
+
+const activeDialogueTree = computed(() => {
+  if (currentAppMode.value === 'campaign') {
+    return campaignWorldMap.value?.dialogueTree || null;
+  }
+  if (isRogueTutorialActive.value) {
+    return rogueTutorialDialogue as any;
+  }
+  return null;
+});
 
 onMounted(() => {
     document.addEventListener('click', (e) => {
@@ -465,7 +481,8 @@ function createNewPlayer(payload: { os: OS, seed: string, stake?: number }) {
     stake.value,
     os.iconID
   );
-  player.value.difficulty = 1; // rogue mode starts at difficulty 1
+  player.value.difficulty = os.name === 'Classic95' ? 0 : 1; // Classic95 starts at difficulty 0 (tutorial), other operators at 1
+  setTutorialTooltipsDisabled(player.value.difficulty === 0);
 
   // Reset game & UI states
   StorageManager.clearPinnedGame();
@@ -515,6 +532,16 @@ function createNewPlayer(payload: { os: OS, seed: string, stake?: number }) {
   };
   refreshShop(true);
   player.value.canPlace = false;
+
+  if (isRogueTutorialActive.value) {
+    appDialogueEvent.value = 'load:node0Start';
+    nextTick(() => {
+      messagingSystemRef.value?.startNewCampaign(rogueTutorialDialogue as any);
+      saveGameState();
+    });
+  } else {
+    appDialogueEvent.value = null;
+  }
 }
 const showCollection = ref(false);
 const showSpriteSheet = ref(false);
@@ -540,7 +567,7 @@ function incrementMapProgress(row?: number) {
     }
   }
   //console.log('progress increased:', mapProgress.value)
-  if (player.value.hasAdmin('Clippy')) {
+  if (player.value.hasAdmin('Clippy') && player.value.difficulty !== 0) {
     reapplyTutorialTooltips(200);
   }
 }
@@ -617,6 +644,9 @@ function sellBlueprint(pieceId: string) {
   // remove from programs
   player.value.programs.splice(idx, 1);
   pieceToPlace.value = null;
+  if (selectedPiece.value && !(selectedPiece.value instanceof Piece) && selectedPiece.value.id === pieceId) {
+    selectedPiece.value = null;
+  }
   // refund money (e.g., half cost or some formula)
   const appraisalBonus = player.value.hasAdmin('Appraisal') ? 2 : 1;
   player.value.money += piece.rarity * appraisalBonus;
@@ -672,7 +702,7 @@ function handleApplyItem(payload: { item: Item, id: string }) {
   console.log('itemMult:', itemMult);
   if (item.targetType === 'playerAndGame') {
     if (item.name === 'Jar') {
-      if (selectedPiece.value && selectedPiece.value.team === 'enemy' && selectedPiece.value.defenceRemaining <= 0 && selectedPiece.value.tiles.length <= 1) {
+      if (selectedPiece.value instanceof Piece && selectedPiece.value.team === 'enemy' && selectedPiece.value.defenceRemaining <= 0 && selectedPiece.value.tiles.length <= 1) {
         item.apply({ id: selectedPiece.value.id, activePieces: activePieces.value, player: player.value }, itemMult);
         player.value.removeItem(item);
         deselectPiece();
@@ -690,13 +720,13 @@ function handleApplyItem(payload: { item: Item, id: string }) {
   }
   //check it is to be applied to playerBlueprints
   if (item.targetType === "blueprint") {
-    const id = payload.id;
+    const id = payload.id || (!(selectedPiece.value instanceof Piece) ? selectedPiece.value?.id : '') || '';
     const blueprint = player.value.programs.find(bp => bp.id === id);
     if (!blueprint) return;
-    player.value.applyItemToPieceBlueprint(payload, itemMult);
+    player.value.applyItemToPieceBlueprint({ item, id }, itemMult);
     return;
   }
-  if (item.targetType === "piece" && selectedPiece.value) {
+  if (item.targetType === "piece" && selectedPiece.value instanceof Piece) {
     const id = selectedPiece.value?.id;
     const piece = activePieces.value.find(p => p.id === id);
     if (!piece) return;
@@ -883,8 +913,47 @@ const hasStolenFromThisShop = computed({
 });
 const canProceedFromShop = ref<boolean>(false);
 
-function generateShopStock() {
+function buildShopStockFromContents(contents: string[]) {
   const appraisalDiscount = 2 * player.value.admins.filter(a => a.name === 'Appraisal').length;
+  const allItemsAndAdmins: ItemConstructor[] = [...allItems, ...allAdmins];
+  const blueprints: PieceBlueprint[] = [];
+  const items: Item[] = [];
+
+  for (const rawName of contents) {
+    const pName = rawName.trim();
+    const p = allPieces.find(x => x.name === pName || (pName === 'Banana' && x.name === 'Banana Peel'));
+    if (p) {
+      blueprints.push(makeBlueprint(p, undefined, appraisalDiscount));
+    } else {
+      const iClass = allItemsAndAdmins.find(x => x.name === pName);
+      if (iClass) {
+        const itemInst = new iClass();
+        if (appraisalDiscount) {
+          itemInst.cost = Math.max(0, itemInst.cost - appraisalDiscount);
+        }
+        items.push(itemInst);
+      }
+    }
+  }
+  return { blueprints, items };
+}
+
+function generateShopStock(allowFixed: boolean = true) {
+  const appraisalDiscount = 2 * player.value.admins.filter(a => a.name === 'Appraisal').length;
+
+  if (allowFixed) {
+    const shopNode = worldMapRef.value?.world?.nodes?.shop;
+    if (shopNode?.shopContents) {
+      const list = typeof shopNode.shopContents === 'string'
+        ? shopNode.shopContents.split(',').map((s: string) => s.trim())
+        : shopNode.shopContents;
+      return buildShopStockFromContents(list);
+    }
+    if (player.value.difficulty <= 0) {
+      return buildShopStockFromContents(['Banana Peel', 'Sling', 'Lance', 'Mushroom', 'Iron', 'Chedda']);
+    }
+  }
+
   const ownedAdmins = new Set(player.value.admins.map(a => a.name));
   const availableAdmins = (player.value.hasAdmin('Bouquet')) ? allAdmins : allAdmins.filter(AdminClass => !ownedAdmins.has(AdminClass.name));
   const allItemsAndAdmins: ItemConstructor[] = [...allItems, ...availableAdmins];
@@ -930,13 +999,13 @@ function refreshShop(isFree: boolean) {
     } else {
       shop.rerollCost = 0;
     }
-    const { blueprints, items } = generateShopStock();
+    const { blueprints, items } = generateShopStock(false);
     shop.shopBlueprints = blueprints;
     shop.shopItems = items;
     saveGameState();
   } else {
     // Standard refresh preps a new futureShop
-    const { blueprints, items } = generateShopStock();
+    const { blueprints, items } = generateShopStock(true);
     const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
     futureShop.value = {
       shopBlueprints: blueprints,
@@ -953,7 +1022,7 @@ function addBlueprintToInventory(bp: PieceBlueprint){
   player.value.addProgram(bp);
   StorageManager.recordUsage('programs', bp.name);
   shopTarget.value = null;
-  if (player.value.hasAdmin('Clippy')) {
+  if (player.value.hasAdmin('Clippy') && player.value.difficulty !== 0) {
     reapplyTutorialTooltips(200);
   }
 }
@@ -989,7 +1058,7 @@ async function addItemToinventory(item: Item) {
     StorageManager.recordUsage('items', item.name);
   }
   shopTarget.value = null;
-  if (player.value.hasAdmin('Clippy')) {
+  if (player.value.hasAdmin('Clippy') && player.value.difficulty !== 0) {
     reapplyTutorialTooltips(200);
   }
 }
@@ -1123,7 +1192,7 @@ async function handleApplyAdmins(trigger: AdminTrigger, id: string, piece?: Piec
   }
 }
 
-const selectedPiece = ref<Piece | null>(null)
+const selectedPiece = ref<Piece | PieceBlueprint | null>(null)
 const playerSpawns = ref<Coordinate[]>([]);
 const isPlacing = ref(false);//player
 const isMoving = ref(false);//player
@@ -1168,8 +1237,21 @@ function clearFog() {
 const toggleMap = () => {
   showMap.value = !showMap.value;
 }
+const activeSummaryNodeId = computed(() =>
+  currentAppMode.value === 'campaign'
+    ? currentCampaignNodeId.value
+    : (worldMapRef.value?.currentNodeId || null)
+);
+
 const openSummary = (state: boolean) => {
   showSummary.value = state;
+  if (state) {
+    const nodeId = activeSummaryNodeId.value;
+    if (nodeId) {
+      appDialogueEvent.value = `${nodeId}-summary`;
+      messagingSystemRef.value?.triggerRoundSummary(nodeId);
+    }
+  }
 }
 
 const renewBlueprints = async () => {
@@ -1262,6 +1344,7 @@ async function handleProceed() {
     if (admin.onRoundEnd) admin.onRoundEnd(bossAdmins.value);
   };
   openSummary(false);
+  const clearedRogueNodeId = currentAppMode.value !== 'campaign' ? worldMapRef.value?.currentNodeId : null;
   if (currentAppMode.value !== 'campaign') {
     incrementMapProgress();
     if (player.value.mapProgress >= 3) {
@@ -1284,6 +1367,9 @@ async function handleProceed() {
       handleCampaignNodeCleared(currentCampaignNodeId.value);
       currentCampaignNodeId.value = null;
     }
+  } else if (clearedRogueNodeId) {
+    appDialogueEvent.value = `clear:${clearedRogueNodeId}`;
+    messagingSystemRef.value?.triggerNodeCleared(clearedRogueNodeId);
   }
   hasWonRound.value = false;
   saveGameState();
@@ -1500,7 +1586,8 @@ function getSerializedGameState() {
     boardState,
     uiState,
     shopState,
-    worldSeed.value
+    worldSeed.value,
+    isRogueTutorialActive.value ? (messagingSystemRef.value?.getState() || null) : null
   );
 }
 
@@ -1551,6 +1638,7 @@ function applySavedState(data: any) {
   const state = rehydrateGameState(data);
 
   player.value = state.player;
+  setTutorialTooltipsDisabled(player.value.difficulty === 0);
   currentSeed.value = state.seed;
   worldSeed.value = state.worldSeed ?? 0;
 
@@ -1622,6 +1710,13 @@ function applySavedState(data: any) {
         shopItems: [...futureShop.value.shopItems]
       };
       refreshShop(true);
+    }
+    if (isRogueTutorialActive.value) {
+      if (state.messagingState) {
+        messagingSystemRef.value?.loadState(state.messagingState);
+      } else {
+        messagingSystemRef.value?.startNewCampaign(rogueTutorialDialogue as any);
+      }
     }
   });
 }
@@ -1713,6 +1808,17 @@ const openShop = (node?: any) => {
   }
   if (currentAppMode.value === 'campaign') {
     loadCampaignShop();
+  } else if (activeShopContents.value && activeShopContents.value.length > 0) {
+    const { blueprints, items } = buildShopStockFromContents(activeShopContents.value);
+    const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
+    currentShop.value = {
+      shopBlueprints: blueprints,
+      shopItems: items,
+      rerollCost: initialRerollCost,
+      prevFib: 0,
+      currentFib: 1,
+      hasStolenFromThisShop: false
+    };
   } else {
     currentShop.value = {
       ...futureShop.value,
@@ -1729,6 +1835,11 @@ const closeShop = () => {
   showShop.value = false;
   if (!shopDisabled.value && canProceedFromShop.value) {
     refreshShop(true);
+    if (currentAppMode.value !== 'campaign') {
+      const shopNodeId = currentShopNodeId.value || 'shop';
+      appDialogueEvent.value = `clear:${shopNodeId}`;
+      messagingSystemRef.value?.triggerNodeCleared(shopNodeId);
+    }
   }
   canProceedFromShop.value = false;
   saveGameState();
@@ -1965,6 +2076,9 @@ async function placePieceOnBoardAt(coord: Coordinate) {
 
   const bp = pieceToPlace.value;
   pieceToPlace.value = null;
+  if (selectedPiece.value && !(selectedPiece.value instanceof Piece)) {
+    selectedPiece.value = null;
+  }
 
   const PieceInstance = instantiatePieceFromBlueprint(bp, coord, 'player', removePiece);
   if (!PieceInstance) return;
@@ -2064,12 +2178,26 @@ function clearDrag() {//TODO reuse in board when we click normally
   pieceToPlace.value = null;
   isPlacing.value = false;
   isDraggingPlacement.value = false;
+  if (selectedPiece.value && !(selectedPiece.value instanceof Piece)) {
+    selectedPiece.value = null;
+  }
   playerViewRef.value?.deselectPiece();
 }
 //previous board functions
 //highlight functions
 const boardRef = ref();
 const playerViewRef = ref();
+
+function handleBlueprintSelect(blueprint: PieceBlueprint) {
+  if (selectedPiece.value?.id !== blueprint.id) {
+    playSoundFx(selectSoundUrl, 1.0);
+  }
+  boardRef.value?.clearHighlights();
+  selectedPiece.value = blueprint;
+  if (player.value.hasAdmin('Clippy') && player.value.difficulty !== 0) {
+    reapplyTutorialTooltips(200);
+  }
+}
 
 //selectedPiece functions
 function handlePieceSelect(piece: Piece) {
@@ -2095,44 +2223,45 @@ function handlePieceSelect(piece: Piece) {
   } else if (player.value.canMove) {
     boardRef.value.highlightMoves(piece);
   }
-  if (player.value.hasAdmin('Clippy')) {
+  if (player.value.hasAdmin('Clippy') && player.value.difficulty !== 0) {
     reapplyTutorialTooltips(200);
   }
 }
 
 const deselectPiece = () => {
   selectedPiece.value = null;
-  boardRef.value.clearHighlights();
+  boardRef.value?.clearHighlights();
 }
 
 const movePiece = async (coord: Coordinate) => {
-  if (!selectedPiece.value || !player.value.canMove) return;
+  if (!(selectedPiece.value instanceof Piece) || !player.value.canMove) return;
+  const activePiece = selectedPiece.value;
   isPlacing.value = false;
-  if (selectedPiece.value.team === 'player' && (!isFirstTurn.value)){//} || (isFirstTurn.value && !player.value.hasAdmin('Dove')))) {
+  if (activePiece.team === 'player' && (!isFirstTurn.value)){//} || (isFirstTurn.value && !player.value.hasAdmin('Dove')))) {
     player.value.canPlace = false;
   }
   //we're definitely making a move, so store pieces
   lastTurnPieces.value = activePieces.value.map(p => p.clone());
 
   boardRef.value.clearHighlights();
-  selectedPiece.value.moveTo(coord);
+  activePiece.moveTo(coord);
   //checkForTrap
   const trap = activePieces.value.find(p =>
     p.targetType == 'trapPiece' && p.tiles.some(t => t.x === coord.x && t.y === coord.y)
   );
-  if (trap && trap.id !== selectedPiece.value.id) {
+  if (trap && trap.id !== activePiece.id) {
     if (player.value.hasAdmin('Wings')) {//still trigger and remove, but don't damage
       trap.isTriggering = true;
       trap.statuses.hidden = false;
       await new Promise(resolve => setTimeout(resolve, 350));
       await removePiece(trap)
     } else {
-      await trap.triggerTrap(selectedPiece.value);
+      await trap.triggerTrap(activePiece);
     }
     checkForRoundEnd();
     if (!roundHasStarted.value) return;
   }
-  if (selectedPiece.value && selectedPiece.value.targetType === 'trapPiece') {
+  if (selectedPiece.value instanceof Piece && selectedPiece.value.targetType === 'trapPiece') {
     //check for others
     const trapTarget = activePieces.value.find(p =>
       (p.tiles.some(t => t.x === coord.x && t.y === coord.y) && p.id !== selectedPiece.value?.id)
@@ -2143,8 +2272,8 @@ const movePiece = async (coord: Coordinate) => {
       if (!roundHasStarted.value) return;
     }
   }
-  const isStillAlive = selectedPiece.value && activePieces.value.some(p => p.id === selectedPiece.value?.id);
-  if (isStillAlive && (selectedPiece.value?.movesRemaining ?? 0) > 0) {
+  const isStillAlive = selectedPiece.value instanceof Piece && activePieces.value.some(p => p.id === selectedPiece.value?.id);
+  if (isStillAlive && selectedPiece.value instanceof Piece && (selectedPiece.value.movesRemaining ?? 0) > 0) {
     boardRef.value.highlightMoves(selectedPiece.value);
   } else {
     boardRef.value.clearHighlights();
@@ -2187,10 +2316,11 @@ function checkForRoundEnd() {
 }
 
 const damagePieceAt = async (coord: Coordinate) => {
-  if (!selectedPiece.value) return
-  if ((selectedPiece.value.team === 'enemy' && !selectedPiece.value.statuses.charmed)) return; //don't wan't control of enemies pieces
-  if (selectedPiece.value.actions <= 0 || selectedPiece.value.statuses.disarmed) return
-  if (selectedPiece.value.team === 'player' && (!isFirstTurn.value || (isFirstTurn.value && !player.value.hasAdmin('Dove')))) {
+  if (!(selectedPiece.value instanceof Piece)) return
+  const attackerPiece = selectedPiece.value;
+  if ((attackerPiece.team === 'enemy' && !attackerPiece.statuses.charmed)) return; //don't wan't control of enemies pieces
+  if (attackerPiece.actions <= 0 || attackerPiece.statuses.disarmed) return
+  if (attackerPiece.team === 'player' && (!isFirstTurn.value || (isFirstTurn.value && !player.value.hasAdmin('Dove')))) {
     player.value.canPlace = false;
   }
   //if (selectedPiece.value.team !== 'player') return //damaging your own pieces is actually useful sometimes
@@ -2198,19 +2328,19 @@ const damagePieceAt = async (coord: Coordinate) => {
     piece.tiles.some(t => t.x === coord.x && t.y === coord.y)
   );
   if (!damageReceiver) return;
-  selectedPiece.value.actions--//prevent double clicking
+  attackerPiece.actions--//prevent double clicking
   isAwaitingAction.value = true;
   //console.log('receiver: ', damageReceiver?.name)
   //if (!damageReceiver || (damageReceiver.team === selectedPiece.value.team && !selectedPiece.value.statuses.charmed)) return;
   //console.log("Damage call:", coord, damage)
-  const baseDamage = selectedPiece.value.getStat('attack');
-  const baseMult = selectedPiece.value.damageMult;
+  const baseDamage = attackerPiece.getStat('attack');
+  const baseMult = attackerPiece.damageMult;
   const attackPopup = damageReceiver.addPopup({ text: `${baseDamage}${baseMult > 1 ? ` x${baseMult.toFixed(1)}` : ''}`, type: 'attack', isFixed: true });
   // Initial pause so the user can see the starting attack value
 
   let lastSeenMult = baseMult;
-  await handleApplyAdmins('onDealDamage', selectedPiece.value.id, damageReceiver, async () => {
-    const attacker = activePieces.value.find(p => p.id === selectedPiece.value?.id);
+  await handleApplyAdmins('onDealDamage', attackerPiece.id, damageReceiver, async () => {
+    const attacker = activePieces.value.find(p => p.id === attackerPiece.id);
     if (attacker && attacker.damageMult !== lastSeenMult) {
       lastSeenMult = attacker.damageMult;
       console.log('adding mult, now: ', lastSeenMult)
@@ -2221,34 +2351,34 @@ const damagePieceAt = async (coord: Coordinate) => {
       await new Promise(resolve => setTimeout(resolve, 350));
     }
   });
-  const damage = Math.floor(baseDamage * (activePieces.value.find(p => p.id === selectedPiece.value!.id)?.damageMult ?? 1));
+  const damage = Math.floor(baseDamage * (activePieces.value.find(p => p.id === attackerPiece.id)?.damageMult ?? 1));
   // Brief pause before showing the final damage total
   //await new Promise(resolve => setTimeout(resolve, 200));
   await damageReceiver.takeDamage(damage, attackPopup);
   if (damageReceiver.team === 'player') {
-    await handleApplyAdmins('onReceiveDamage', selectedPiece.value.id, damageReceiver)
+    await handleApplyAdmins('onReceiveDamage', attackerPiece.id, damageReceiver)
   }
-  if (selectedPiece.value.statuses.hidden) {
-    selectedPiece.value.statuses.hidden = false;
+  if (attackerPiece.statuses.hidden) {
+    attackerPiece.statuses.hidden = false;
   }
   if (damageReceiver.willRetaliate || damageReceiver.name.includes('Hedgehog')) {
-    await selectedPiece.value.takeDamage(damageReceiver.getStat('attack'));
-    await handleApplyAdmins('onReceiveDamage', damageReceiver.id, selectedPiece.value)
-    if (damageReceiver.name === 'Puffer' && !selectedPiece.value.immunities.poisoned) {
-      selectedPiece.value.statuses.poisoned = true;
+    await attackerPiece.takeDamage(damageReceiver.getStat('attack'));
+    await handleApplyAdmins('onReceiveDamage', damageReceiver.id, attackerPiece)
+    if (damageReceiver.name === 'Puffer' && !attackerPiece.immunities.poisoned) {
+      attackerPiece.statuses.poisoned = true;
     }
   }
   if (damageReceiver.name.includes('Cryptid')) {
-    if(!selectedPiece.value.immunities.confused){
-      selectedPiece.value.statuses.confused = true;
+    if(!attackerPiece.immunities.confused){
+      attackerPiece.statuses.confused = true;
     }
     if(!damageReceiver.statuses.exposed){
       damageReceiver.statuses.hidden = true;
     }
   }
-  selectedPiece.value.willRetaliate = false;//pieces that have enacted defensive option
+  attackerPiece.willRetaliate = false;//pieces that have enacted defensive option
   //could trigger blood tax here using 'other'
-  selectedPiece.value.damageMult = baseMult;
+  attackerPiece.damageMult = baseMult;
   //console.log(damageReceiver?.name, ' tiles afterdmg: ', damageReceiver.tiles)
   boardRef.value.clearHighlights();
   checkForRoundEnd();
@@ -2257,43 +2387,44 @@ const damagePieceAt = async (coord: Coordinate) => {
 
 const handleSpecialActionAt = async (target: Coordinate) => {
   //the enemy should also be able to use special moves, handle in enemy?
-  if (!selectedPiece.value || selectedPiece.value.actions <= 0 || selectedPiece.value.statuses.disarmed) return;
-  if ((selectedPiece.value.team === 'enemy' && !selectedPiece.value.statuses.charmed) || selectedPiece.value.team === 'player' && selectedPiece.value.statuses.charmed) return;
+  if (!(selectedPiece.value instanceof Piece) || selectedPiece.value.actions <= 0 || selectedPiece.value.statuses.disarmed) return;
+  const actorPiece = selectedPiece.value;
+  if ((actorPiece.team === 'enemy' && !actorPiece.statuses.charmed) || actorPiece.team === 'player' && actorPiece.statuses.charmed) return;
   boardRef.value.clearHighlights();
   isAwaitingAction.value = true;
   // find piece at targeted coordinate
-  const piecesActions = selectedPiece.value.actions;
+  const piecesActions = actorPiece.actions;
   const targetPiece = activePieces.value.find(piece =>
     piece.tiles.some(t => t.x === target.x && t.y === target.y)
   );
   // --- piece target ---
-  if (selectedPiece.value.targetType === 'piece') {
+  if (actorPiece.targetType === 'piece') {
     if (targetPiece) {
-      await selectedPiece.value.special(targetPiece);
+      await actorPiece.special(targetPiece);
     }
   }
   // --- piece + player payload ---
-  if (selectedPiece.value.targetType === 'pieceAndPlayer') {
+  if (actorPiece.targetType === 'pieceAndPlayer') {
     if (targetPiece) {
-      await selectedPiece.value.special({
+      await actorPiece.special({
         piece: targetPiece,
         player: player.value,
         originalPieceIds: [...originalPieces.value.map(p => p.id)]
       });
     }
   }
-  if (selectedPiece.value.targetType === 'pieceAndPlace') {
+  if (actorPiece.targetType === 'pieceAndPlace') {
     if (targetPiece) {
-      await selectedPiece.value.special({
+      await actorPiece.special({
         piece: targetPiece,
         target: target
       });
     }
   }
-  if (selectedPiece.value.targetType === 'placeAndPieces') {
+  if (actorPiece.targetType === 'placeAndPieces') {
     if (targetPiece) {
       const tileSet = new Set(level.value.tiles.map(t => `${t.x},${t.y}`));
-      await selectedPiece.value.special({
+      await actorPiece.special({
         target: target,
         activePieces: activePieces.value,
         tileSet: tileSet
@@ -2301,9 +2432,9 @@ const handleSpecialActionAt = async (target: Coordinate) => {
     }
   }
   // --- space target --- target must be// --- space target
-  if (selectedPiece.value.targetType === 'space') {
+  if (actorPiece.targetType === 'space') {
     if (!targetPiece) {
-      await selectedPiece.value.special({
+      await actorPiece.special({
         target: target,
         activePieces: activePieces.value,
         player: player.value
@@ -2311,20 +2442,20 @@ const handleSpecialActionAt = async (target: Coordinate) => {
     }
   }
   // --- one target but effects all --- target can be a piece
-  if (selectedPiece.value.targetType === 'all') {
-    await selectedPiece.value.special({
+  if (actorPiece.targetType === 'all') {
+    await actorPiece.special({
       target: target,
       activePieces: activePieces.value
     });
   }
   // --- group target (AOE) ---
-  if (selectedPiece.value.targetType === 'group') {
+  if (actorPiece.targetType === 'group') {
     // get every piece inside selectedPiece.value.range
-    const inRange = findAnyPiecesInRange(selectedPiece.value, activePieces.value);
-    await selectedPiece.value.special(inRange);
+    const inRange = findAnyPiecesInRange(actorPiece, activePieces.value);
+    await actorPiece.special(inRange);
   }
-  if (selectedPiece.value.targetType === 'line') {// going null?
-    const actor = selectedPiece.value;
+  if (actorPiece.targetType === 'line') {// going null?
+    const actor = actorPiece;
     const ax = actor.headPosition.x;
     const ay = actor.headPosition.y;
     const tx = target.x;
@@ -2353,20 +2484,20 @@ const handleSpecialActionAt = async (target: Coordinate) => {
     });
   }
   // --- self target ---
-  if (selectedPiece.value.targetType === 'self') {
-    await selectedPiece.value.special(target);
+  if (actorPiece.targetType === 'self') {
+    await actorPiece.special(target);
   };
-  if (selectedPiece.value.targetType === 'graveyard') {//test
+  if (actorPiece.targetType === 'graveyard') {//test
     if (!targetPiece) {
-      await selectedPiece.value.special({
+      await actorPiece.special({
         target: target,
         activePieces: activePieces.value,
         graveyard: graveyard.value
       });
     }
   }
-  if (piecesActions !== selectedPiece.value.actions) {
-    if (selectedPiece.value.team === 'player' && (!isFirstTurn.value || (isFirstTurn.value && !player.value.hasAdmin('Dove')))) {
+  if (piecesActions !== actorPiece.actions) {
+    if (actorPiece.team === 'player' && (!isFirstTurn.value || (isFirstTurn.value && !player.value.hasAdmin('Dove')))) {
       player.value.canPlace = false;
     }
   }
@@ -2581,6 +2712,9 @@ const endTurn = async () => {
   };
   if (isFirstTurn.value) {
     isFirstTurn.value = false;
+    if (activeSummaryNodeId.value) {
+      appDialogueEvent.value = `turn:2-${activeSummaryNodeId.value}`;
+    }
   }
   player.value.canPlace = true;
   player.value.canMove = true;
@@ -2643,14 +2777,24 @@ async function increaseDifficulty() {
     }
   }
   player.value.difficulty += 1;
+  setTutorialTooltipsDisabled(player.value.difficulty === 0);
   StorageManager.recordDifficultyReached(player.value.difficulty);
-  refreshShop(true);
   worldSeed.value += 1 + player.value.seedOffset;
   player.value.seedOffset = 0;
+  refreshShop(true);
 }
 const decreaseDifficulty = () => {
   player.value.difficulty -= 1;
+  setTutorialTooltipsDisabled(player.value.difficulty === 0);
   worldSeed.value--
+  if (player.value.difficulty <= 0) {
+    refreshShop(true);
+    currentShop.value = {
+      ...futureShop.value,
+      shopBlueprints: [...futureShop.value.shopBlueprints],
+      shopItems: [...futureShop.value.shopItems]
+    };
+  }
 }
 const increaseStake = () => {
   if (stake.value < 3) {
@@ -2669,14 +2813,19 @@ watch(
     showMap.value,
     roundHasStarted.value,
     activePieces.value.length,
+    player.value.difficulty,
   ],
   () => {
-    if (player.value.hasAdmin("Clippy")) {
+    setTutorialTooltipsDisabled(player.value.difficulty === 0);
+    if (player.value.difficulty === 0) {
+      clearTooltips();
+    } else if (player.value.hasAdmin("Clippy")) {
       requestAnimationFrame(() => {
         applyTutorialTooltips(allTips);
       });
     }
-  }
+  },
+  { immediate: true }
 );
 
 //HOTKEYS
@@ -2706,13 +2855,13 @@ function onKeydown(e: KeyboardEvent) {
       break;
     //inside pieceview???
     case 'KeyA':
-      if (selectedPiece.value?.canAttack && !selectedPiece.value?.statuses.disarmed) {
+      if (selectedPiece.value instanceof Piece && selectedPiece.value.canAttack && !selectedPiece.value.statuses.disarmed) {
         boardRef.value.highlightTargets(selectedPiece.value);
       }
       break;
 
     case 'KeyS':
-      if (selectedPiece.value?.specialName && !selectedPiece.value?.statuses.disarmed) {
+      if (selectedPiece.value instanceof Piece && selectedPiece.value.specialName && !selectedPiece.value.statuses.disarmed) {
         boardRef.value.highlightSpecials(selectedPiece.value);
       }
       break;
@@ -2720,7 +2869,7 @@ function onKeydown(e: KeyboardEvent) {
     case 'KeyD':
       if (selectedPiece.value) {
         selectedPiece.value = null;
-        boardRef.value.clearHighlights();
+        boardRef.value?.clearHighlights();
       }
       break;
   }
@@ -2905,7 +3054,7 @@ function cancelConfirm() {
       <WorldEditor v-if="currentAppMode === 'worldEditor'" class="stage-panel active" />
 
       <RoundSummary v-if="showSummary" class="stage-panel" :class="{ active: showSummary }" :hasWonRound="hasWonRound"
-        :player="player" :bosses="bossAdmins" :roundHasStarted="roundHasStarted" :isCampaign="currentAppMode === 'campaign'" :currentSeed="currentSeed" @proceedFromEndOfRound="handleProceed"
+        :player="player" :bosses="bossAdmins" :roundHasStarted="roundHasStarted" :isCampaign="currentAppMode === 'campaign'" :currentSeed="currentSeed" :nodeId="activeSummaryNodeId" @proceedFromEndOfRound="handleProceed"
         @reloadLevel="reloadLevel" @mainMenu="openMainMenu" @returnToMap="handleReturnToMap" @retrySeed="retryCurrentSeed" />
       <WorldMap ref="worldMapRef" v-if="!displayEditor && currentAppMode !== 'campaign'" class="stage-panel" :class="{ active: showMap }"
         :allLevels="level1Levels" :player="player" :seed="combinedMapSeed" :cssclass="mapClass" :bosses="bossAdmins"
@@ -2913,7 +3062,7 @@ function cancelConfirm() {
         @selectLevel="selectLevel" @previewLevel="openDisabledBoard" @openShop="openShop" @openDisabledShop="openDisabledShop"
         @openCompiler="openCompiler" @openAltar="openAltar" @openDuplicator="openDuplicator"
         @openWorkbench="openWorkbench" @incrementProgress="(row) => { incrementMapProgress(row); saveGameState(); }"
-        @addBoss="addBossAdmin" @replaceBosses="replaceBosses" @increaseDifficulty="increaseDifficulty" />
+        @addBoss="addBossAdmin" @replaceBosses="replaceBosses" @increaseDifficulty="increaseDifficulty" @mapEvent="handleMapEvent" />
       <CampaignWorldMap v-if="!displayEditor && currentAppMode === 'campaign'" class="stage-panel" :class="{ active: showMap }"
         :player="player" :cssclass="mapClass" :staticWorld="campaignWorldMap" :clearedNodes="campaignClearedNodes"
         @selectLevel="selectLevel" @previewLevel="openDisabledBoard" @openShop="openShop" @openDisabledShop="openDisabledShop"
@@ -2958,23 +3107,27 @@ function cancelConfirm() {
       <Teleport to="body">
         <MessagingSystem 
           ref="messagingSystemRef"
-          v-if="campaignWorldMap?.dialogueTree"
-          :dialogueTree="campaignWorldMap.dialogueTree"
+          v-if="activeDialogueTree"
+          :dialogueTree="activeDialogueTree"
           :activeMapEvent="appDialogueEvent"
+          :minimizedIconID="isRogueTutorialActive ? 227 : undefined"
+          :currentAppMode="currentAppMode"
         />
       </Teleport>
       <Leveleditor v-if="currentAppMode === 'levelEditor'" @export-level="handleExport" />
     </div>
     <div v-if="gameStarted || debugMode" class="player-area">
       <!-- PlayerView + End Turn / Retry -->
-      <PlayerView v-if="!displayEditor" ref="playerViewRef" :player="player" :showInventory="showInventory" :isCampaign="currentAppMode === 'campaign'" :hasPin="!!pinnedState"
+      <PlayerView v-if="!displayEditor" ref="playerViewRef" :player="player" :showInventory="showInventory" :selectedPiece="selectedPiece" :isCampaign="currentAppMode === 'campaign'" :hasPin="!!pinnedState"
+        @selectBlueprint="handleBlueprintSelect" @deselectPiece="deselectPiece"
         @highlightPlacements="highlightPlacements" @sellBlueprint="sellBlueprint" @sellItem="sellItem"
         @applyItem="handleApplyItem" @sellAdmin="sellAdmin" @reorderAdmins="handleReorderAdmins"
         @startPlacementDrag="startPlacementDrag" @closeInventory="toggleInventory" @openInventory="toggleInventory" @requestLoadPin="requestLoadPin" @toggleShop="toggleShop"/>
-      <PieceController v-if="selectedPiece && !hasFinishedTurn" :piece="selectedPiece" mode="action"
-        :hasFinishedTurn="hasFinishedTurn" :canBuy="false" :canMove="player.canMove" :canAction="player.canAction"
+      <ControllerContainer v-if="selectedPiece" :selectedPiece="selectedPiece"
+        :hasFinishedTurn="hasFinishedTurn" :canMove="player.canMove" :canAction="player.canAction" :canPlace="player.canPlace"
         :defaultPosition="{ x: 0, y: 0 }" @highlightMoves="boardRef.highlightMoves"
         @highlightTargets="boardRef.highlightTargets" @highlightSpecials="boardRef.highlightSpecials"
+        @highlightPlacements="highlightPlacements" @sellBlueprint="sellBlueprint"
         @close="deselectPiece" />
       <div id="player-actions" v-if="!displayEditor" class="player-actions">
         <button :disabled="!canEndTurn" v-if="(!displayEditor && roundHasStarted) || debugMode" class="end-turn"

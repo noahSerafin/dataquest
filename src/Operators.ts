@@ -96,7 +96,7 @@ const sling = {
     iconID: 8,
     id: crypto.randomUUID(),
     name: "Sling",
-    description: '"A basic ranged program"',
+    description: "A basic ranged program",
     unicode: "U+1F94F",
     maxSize: 2,
     moves: 2,
@@ -222,7 +222,7 @@ const snail = {
     iconID: 9,
     id: crypto.randomUUID(),
     name: "Snail",
-    description: "A slow program that can retract itself to boost its defence",
+    description: "A slow program that can retract itself to double its defence",
     unicode: "U+1F40C",
     color: "#4d3502ff",
     maxSize: 2,
@@ -308,7 +308,7 @@ const aegis = {
     cost: 1,
     immunities: createDefaultStatuses()
 }
-const lance = {
+/*const lance = {
     iconID: 30,
     id: crypto.randomUUID(),
     name: "Lance",
@@ -324,7 +324,7 @@ const lance = {
     isPlaced: false,
     cost: 2,
     immunities: createDefaultStatuses()
-}
+}*/
 const banana = {
     iconID: 1,
     id: crypto.randomUUID(),
@@ -345,7 +345,7 @@ const banana = {
 //2, 2, 1, 1, 0,
 const scissors = {
     iconID: 541,
-    id: crypto.randomUUID(),
+    id: "274ec329-8c17-4265-8c12-e9a28bcf0110",//crypto.randomUUID(),//make fixed for tutorial
     name: "Scissors",
     description: "A program that can remove a body tile from an enemy, regardless of its defence, and move into the empty space",
     unicode: "U+2702",
@@ -392,11 +392,11 @@ const Window95: OS = {
     money: 3,
     memory: 8,//increase for all ops
     adminSlots: 5,
-    blueprints: [lance, shield, banana],
-    items: [new Voucher, new Mushroom],
+    blueprints: [scissors, sling, shield],
+    items: [],
     admins: [new Notepad, new Clippy],
     lives: 3,
-    description: 'The intro to cyberspace, comes with a helpful assistant.'
+    description: 'The intro to cyberspace. Starts at a low security level, and comes with a helpful assistant.'
 }
 const Steam: OS = {
     iconID: 460,
@@ -451,7 +451,7 @@ const Apple: OS = {
     money: 10,
     memory: 7,
     adminSlots: 4,
-    blueprints: [scissors, sling, shield, ant, bee],
+    blueprints: [sling, shield, ant, bee],
     items: [],
     admins: [],
     lives: 3,

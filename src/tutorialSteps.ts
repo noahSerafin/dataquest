@@ -46,10 +46,6 @@ const currentNodeTip: TutorialStep = {
     id: 'current',
     tooltip: 'Your current position in cyberspace, the only way is up from here.'
 }
-const boardTip: TutorialStep = {
-    id: "board",
-    tooltip: "Now we're inside a Node. Your job is to clear all the enemy programs from it using your own programs. First, you may either load a new program in each green 🔲. After the first turn, you may move and take actions with your loaded programs, or load in one new program next to any tile you occupy. Be careful, once you finish loading your programs in, the enemy programs will take their move, so don't place anything vunerable too close to an enemy. If all your loaded programs are cleared from a node, you will lose a life and be kicked from the node."
-}
 const placementTip: TutorialStep = {
     id: "placement-tile-tip",
     tooltip: "Drag one of your programs here to load it. This will also end your turn, so be wary what you can be attacked by in this space."
@@ -190,7 +186,7 @@ const quickStatsTip: TutorialStep = {
     id: 'piece-stats-left',
     tooltip: "👋 will appear for every action this program has left. ⚔ number is It's attack. 🦶 is it's remaining moves. 🛡 is it's remaining defence.",
 }
-export const allTips: TutorialStep[] = [infoBtnTip, welcomeTip, mapTip, bossTip, visitedNodeTip, currentNodeTip, levelNodeTip, hiddenNodeTip, previewTip, skipNodeTip, shopNodeTip, bossNodeTip, boardTip, placementTip, spawnTip, programTip, enemyProgramTip, bpTip, controllerTip, maxsizeTip, movesTip, rangeTip, attackTip, defenceTip, actionsTip, moveBtnTip, atkBtnTip, specialBtnTip, securityTip, infamyTip, bossesTip, summaryTip, lossTip, shopTip, rerollTip, shopbpTip, shopItemTip, adminTip, adminsTip, playerInfoTip, nodePreviewTip, interestTip, rewardTip, inventoryTip, quickStatsTip];
+export const allTips: TutorialStep[] = [infoBtnTip, welcomeTip, mapTip, bossTip, visitedNodeTip, currentNodeTip, levelNodeTip, hiddenNodeTip, previewTip, skipNodeTip, shopNodeTip, bossNodeTip, placementTip, spawnTip, programTip, enemyProgramTip, bpTip, controllerTip, maxsizeTip, movesTip, rangeTip, attackTip, defenceTip, actionsTip, moveBtnTip, atkBtnTip, specialBtnTip, securityTip, infamyTip, bossesTip, summaryTip, lossTip, shopTip, rerollTip, shopbpTip, shopItemTip, adminTip, adminsTip, playerInfoTip, nodePreviewTip, interestTip, rewardTip, inventoryTip, quickStatsTip];
 
 export const proTipSuggestion: TutorialStep = {
     id: 'proTip',
@@ -240,5 +236,9 @@ const hiddenTip: TutorialStep = {
     id: 'chargeTip',
     tooltip: "Attacking with a hidden program will reveal it."
 }
+const shopTip2: TutorialStep = {
+    id: 'chargeTip',
+    tooltip: "Shops all have the same content. Exiting a shop will reroll the contents of the next one."
+}
 
-export const proTips: TutorialStep[] = [proTipSuggestion, defenderTip, specialTip, damageMultTip, adminOrderTip, lineSpecialsTipTip, hotkeysTip, statusesTip, slowedTip, hiddenNodesTip, chargeTip, hiddenTip];
+export const proTips: TutorialStep[] = [proTipSuggestion, defenderTip, specialTip, damageMultTip, adminOrderTip, lineSpecialsTipTip, hotkeysTip, statusesTip, slowedTip, hiddenNodesTip, chargeTip, hiddenTip, shopTip2];

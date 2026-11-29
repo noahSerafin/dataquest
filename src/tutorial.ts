@@ -2,6 +2,7 @@
 import type { TutorialStep } from "./tutorialSteps";
 import { allTips } from "./tutorialSteps";
 import { reactive } from "vue";
+import { getSpriteStyle } from "./helperFunctions";
 
 const welcomeTip = allTips.find(tip => tip.id === 'welcome')?.tooltip || "";
 
@@ -9,11 +10,19 @@ export const tutorialState = reactive({
   message: welcomeTip,
   collapsed: false, // starts open with the welcome message
   activeId: "",
-  hasSeenFirst: false
+  hasSeenFirst: false,
+  disabled: false
 });
 
+export function setTutorialTooltipsDisabled(disabled: boolean) {
+  tutorialState.disabled = disabled;
+  if (disabled) {
+    clearTooltips();
+  }
+}
 
-for (const tip of allTips){//but do this every time the enviroment change
+
+for (const tip of allTips) {//but do this every time the enviroment change
   //find html element by class = tip.id
 
   //append a new tooltip to element  
@@ -39,6 +48,10 @@ export function highlightElement(el: HTMLElement) {
 }*/
 
 export function applyTutorialTooltips(steps: TutorialStep[]) {
+  if (tutorialState.disabled) {
+    clearTooltips();
+    return;
+  }
   // First, clean up any stale help buttons
   const existingButtons = document.querySelectorAll('.tutorial-help-btn');
   existingButtons.forEach(btn => {
@@ -66,16 +79,23 @@ export function applyTutorialTooltips(steps: TutorialStep[]) {
       const helpBtn = document.createElement("button");
       helpBtn.className = "tutorial-help-btn";
       helpBtn.setAttribute("data-step-id", step.id);
-      helpBtn.innerText = "📎";
-      
+      const iconEl = document.createElement("span");
+      Object.assign(iconEl.style, {
+        ...getSpriteStyle(227),
+        width: "30px",
+        height: "30px",
+        display: "inline-block"
+      });
+      helpBtn.appendChild(iconEl);
+
       helpBtn.addEventListener('click', (e) => {
         e.stopPropagation(); // avoid triggering clicks on the target
         tutorialState.message = step.tooltip;
         tutorialState.activeId = step.id;
-        
+
         tutorialState.collapsed = false;
         if (!tutorialState.hasSeenFirst) {
-           tutorialState.hasSeenFirst = true;
+          tutorialState.hasSeenFirst = true;
         }
       });
 
@@ -86,12 +106,15 @@ export function applyTutorialTooltips(steps: TutorialStep[]) {
 }
 
 export function reapplyTutorialTooltips(delay: number = 100) {
+  if (tutorialState.disabled) return;
   setTimeout(() => {
+    if (tutorialState.disabled) return;
     applyTutorialTooltips(allTips);
   }, delay);
 }
 
 export function showTutorialTip(stepId: string) {
+  if (tutorialState.disabled) return;
   const step = allTips.find(t => t.id === stepId);
   if (step) {
     tutorialState.message = step.tooltip;

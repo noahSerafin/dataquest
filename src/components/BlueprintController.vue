@@ -207,19 +207,12 @@ defineEmits(["buy", "steal", "sell", "highlightPlacements", "close"])
   gap: 0.5rem;
   padding-top: 0;
 }
-.inventory-controller{
-  left: unset;
-  right: 1rem;
+.inventory-controller {
+  width: 17%;
+  min-width: 180px;
 }
 .shop-controller{
   z-index: 99;
-}
-@media only screen and (min-width: 420px) {
-  .inventory-controller{
-    display: block;
-    flex-direction: row;
-    width: 66%;
-  }
 }
 
 .header {

@@ -508,7 +508,7 @@ class Sun extends Admin {
 
 class Whale extends Admin {
     static iconID = 409;
-    static name = "Whale";
+    static name = "Bloatware";
     static description = "Every enemy gains +2 max size at the start of the round";
     static unicode = "U+1F433";
     static color = "#060143ff";
@@ -732,12 +732,12 @@ class Biohazard extends Admin {
 class Nofun extends Admin {
     static iconID = 439;
     static name = "No Fun Allowed";
-    static description = "Disables 1 random admin after each turn";//all admins on round start?
+    static description = "Disables 1 random admin at the start of each turn";//all admins on round start?
     static unicode = "U+1F6D1"; //NO ENTRY, U+26D4
     static color = "rgb(244, 152, 16)";
     static rarity = 5;
     constructor() {
-        super(Nofun.name, Nofun.description, Nofun.unicode, Nofun.color, 6, Nofun.rarity, 'player', 'onTurnEnd')
+        super(Nofun.name, Nofun.description, Nofun.unicode, Nofun.color, 6, Nofun.rarity, 'player', 'onTurnStart')//onTurnStart? most admins effect placement...
     }
     async apply({ player }: { player: Player }) {
         for (const admin of player.admins) {
@@ -748,6 +748,12 @@ class Nofun extends Admin {
             this.isTriggering = true;
             setTimeout(() => this.isTriggering = false, 500);
         }
+        /*
+        onRoundEnd() {
+            for (const admin of player.admins) {
+                //admin.disabled = false;
+            }
+        }*/
     }
 }
 
@@ -1873,7 +1879,7 @@ class Zero extends Admin {//to test
     }
 }
 
-export const allBosses = [Concussion, LowBattery, NorthWind, Taxman, TrafficLight, Quicksand, Butter, Customs, Downturn, Hook, Mirror, Rage, Salsa, Shrine, Snoozefest, Whale, Anchor, Hammer, Castle, Circus, Clapback, ClipBoard, Izakaya, Mountain, Tsunami, Wilt, Autumn, Avalanche, Biohazard, Cocktail, Coral, Eclipse, Lock, Eye, Factory, Jack, Blackmail, Snowflake, Love, Bones, Nofun, Frog, Seething, Tornado, Volcano, Snow, Sun, Fog, Nightfall, Omega, Reaper, REDACTED, Singularity, Wrath, AirGap, Battle, Lockdown, Variantr, SoulKiller, Zero];
+export const allBosses = [Concussion, LowBattery, NorthWind, Taxman, TrafficLight, Quicksand, Whale, Butter, Customs, Downturn, Hook, Mirror, Rage, Salsa, Shrine, Snoozefest, Anchor, Hammer, Castle, Circus, Clapback, ClipBoard, Izakaya, Mountain, Tsunami, Wilt, Autumn, Avalanche, Biohazard, Cocktail, Coral, Eclipse, Lock, Eye, Factory, Jack, Blackmail, Snowflake, Love, Bones, Nofun, Frog, Seething, Tornado, Volcano, Snow, Sun, Fog, Nightfall, Omega, Reaper, REDACTED, Singularity, Wrath, AirGap, Battle, Lockdown, Variantr, SoulKiller, Zero];
 export const nonStackableBosses = [Mirror, Customs, Snowflake, Sun, Frog, Biohazard, Coral, Izakaya, REDACTED, Fog, Singularity, Tornado, Cocktail, AirGap, Battle, Lockdown, Variantr, SoulKiller, Zero];
 
 console.log('bosses length: ', allBosses.length)

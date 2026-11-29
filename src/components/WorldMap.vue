@@ -2,10 +2,11 @@
 import { computed, ref, onMounted } from "vue";
 import MiniMap from "./MiniMap.vue";
 import { Admin } from "../AdminPrograms";
+import { allBosses } from "../Bosses";
 import { Item, Box, Genie, Gift, Pinata, Pandora, Voucher, Jar, Update2, Update3, Floppy, Life, Cake, Wand, Hourglass, Dupe, Pin, Bed } from "../Items";
 import { rollBoss } from "../helperFunctions";
 import { watch } from "vue";
-import { reapplyTutorialTooltips, showTutorialTip } from "../tutorial";
+import { reapplyTutorialTooltips } from "../tutorial";
 import { Player } from "../Player";
 import type { WorldMap, WorldNode } from "../worldBuilder";
 import { generateWorld, getNodeRow, processSpawnPoints, adjustImportedLevelSpawns } from "../worldBuilder";
@@ -51,6 +52,7 @@ const emit = defineEmits<{
     (e: "replaceBosses", admins: Admin[]): void;
     (e: "increaseDifficulty"): void;
     (e: "incrementProgress", row?: number): void;
+    (e: "mapEvent", eventStr: string): void;
 }>();
 
 const levelTiers = [
@@ -91,6 +93,11 @@ const boss = ref<Admin>(returnNewBoss());
 
 function returnNewBoss() {
     skipsThisLevel.value = 0;
+    const bossNode = world.value?.nodes?.boss;
+    if (bossNode?.bossName) {
+        const BossClass = allBosses.find(b => b.name === bossNode.bossName);
+        if (BossClass) return new BossClass();
+    }
     return rollBoss(props.player.difficulty, props.bosses);
 }
 function newBoss() {
@@ -176,7 +183,8 @@ function trySelect(node: WorldNode) {
     }
 
     selectedPreviewNode.value = node;
-    if (props.player.hasAdmin('Clippy')) {
+    emit('mapEvent', `preview:${node.id}`);
+    if (props.player.hasAdmin('Clippy') && props.player.difficulty !== 0) {
         reapplyTutorialTooltips(200);
     }
 }
@@ -203,6 +211,7 @@ function skipNode(node: WorldNode) {
     //node.visible = true;
     previousNodeId.value = currentNodeId.value;
     currentNodeId.value = node.id;
+    emit('mapEvent', `skip:${node.id}`);
     emit('incrementProgress', getNodeRow(node));
 }
 
@@ -224,6 +233,7 @@ function enterNode(node: WorldNode) {
     current.visited = true;
     currentNodeId.value = node.id;
     node.visible = true;
+    emit('mapEvent', `enter:${node.id}`);
     if (node.type === 'shop') {
         emit('openShop', node)
     }
@@ -244,7 +254,6 @@ function enterNode(node: WorldNode) {
     }
     if (node.level) {
         props.player.mapProgress = Math.max(0, getNodeRow(node) - 1);
-        showTutorialTip('board');
         //just pass the compamy for extra visual styling?
         emit("selectLevel", node.level, node.company, node.difficultyMod, (node.reward + props.player.bonusReward));
     }
@@ -544,8 +553,9 @@ function takeSkipReward(node: WorldNode) {//ask about this next
     selectedPreviewNode.value = null;
     canReroll.value = true;
     node.visible = true;
+    emit('mapEvent', `clear:${node.id}`);
     emit('incrementProgress', getNodeRow(node));
-    if (props.player.hasAdmin('Clippy')) {
+    if (props.player.hasAdmin('Clippy') && props.player.difficulty !== 0) {
         reapplyTutorialTooltips(200);
     }
 }
@@ -693,7 +703,7 @@ watch(currentNodeId, () => {
 </script>
 
 <template>
-    <div class="container world-map" :class="props.cssclass" ref="mapContainer"
+    <div id="world-map" class="container world-map" :class="props.cssclass" ref="mapContainer"
         @mousedown="handleMapMouseDown"
         @mousemove="handleMapMouseMove"
         @mouseup="handleMapMouseUpOrLeave"
@@ -791,7 +801,7 @@ watch(currentNodeId, () => {
         </div>
 
         <!-- Preview modal -->
-        <div v-if="selectedPreviewNode" :class="`preview-modal ${selectedPreviewNode.company.abbr}`"
+        <div v-if="selectedPreviewNode" :id="'preview-modal-' + selectedPreviewNode.id" :class="`preview-modal ${selectedPreviewNode.company.abbr}`"
             :style="selectedPreviewNode.type === 'boss' || selectedPreviewNode.type === 'level' ? { backgroundColor: `${selectedPreviewNode.company.tileColor}`, border: `2px solid ${selectedPreviewNode.company.edgeColor}` } : {}">
             <h3>{{ selectedPreviewNode.type.toUpperCase() }}</h3>
             <h6 v-if="selectedPreviewNode.type === 'boss'"></h6>
@@ -853,7 +863,7 @@ watch(currentNodeId, () => {
                     :disabled="!canReroll" @click="rerollSkipReward(selectedPreviewNode)">
                     Reroll
                 </button>
-                <button v-if="selectedPreviewNode && selectedPreviewNode?.type !== 'skip'"
+                <button id="enterNodeButton" v-if="selectedPreviewNode && selectedPreviewNode?.type !== 'skip'"
                     :disabled="!canClick(selectedPreviewNode)"
                     @click="enterNode(selectedPreviewNode)">Enter</button>
                 <button v-if="selectedPreviewNode && player.hasAdmin('Crystal Ball') && (selectedPreviewNode.type === 'shop' || ((selectedPreviewNode.type === 'level' || selectedPreviewNode.type === 'boss') && !selectedPreviewNode.visited))"

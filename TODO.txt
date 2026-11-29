@@ -46,8 +46,10 @@ overworld map?
 background colours for node maps (use company owner)//levels array (make map have a starting copmany)
 
 NEXT
-visual rework, proper menu - add prev-skip btns to music, loading screen
 Make clippy messages use formatted description
+visual rework, proper menu - add prev-skip btns to music, loading screen
+add colored border to controller for team
+Quick match mode
 preview modal slide in
 sound effects
     crunch/bite for blueprint target items

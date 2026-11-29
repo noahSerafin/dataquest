@@ -937,8 +937,6 @@ class Pitfall extends Piece {
 
 class Shovel extends Piece {
   static iconID = 141;
-
-
   static name = "Shovel";
   static description = "A program that can spawn hidden Pitfalls";
   static unicode = "U+1FA8F";
@@ -946,7 +944,7 @@ class Shovel extends Piece {
   static rarity = 5;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Shovel.name, Shovel.description, Shovel.unicode, 3, 1, 1, 3, 2, Shovel.color, headPosition, [headPosition], team, Shovel.rarity, removeCallback, id)
-    this.specialName = 'Seed';
+    this.specialName = 'Dig';
     this.targetType = 'space';
   }
   async special({ target, activePieces }: { target: Coordinate, activePieces: Piece[] }): Promise<void> {
@@ -1760,13 +1758,13 @@ class Puffer extends Piece {
 class Nuke extends Piece {
   static iconID = 155;
   static name = "Nuke";
-  static description = "A slow and fragile program that destroys itself and damages all in range";
+  static description = "A slow and fragile program with a very high attack that destroys itself and damages all in range";
   static unicode = "U+2622";
   static color = "#ff0000ff";
   static rarity = 6;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Nuke.name, Nuke.description, Nuke.unicode, 1, 1, 4, 15, 0, Nuke.color, headPosition, [headPosition], team, Nuke.rarity, removeCallback, id)
-    this.specialName = 'Boom';
+    this.specialName = 'BOOM';
     this.targetType = 'group'
     this.canAttack = false;
   }
@@ -2849,12 +2847,21 @@ class Officer extends Piece {
 class Troll extends Piece {
   static iconID = 80;
   static name = "Troll";
-  static description = "A large and strong program";
+  static description = "A large and strong program, that can damage and confuse enemies";
   static unicode = "U+1F9CC";
   static color = "#740000ff";
   static rarity = 3;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Troll.name, Troll.description, Troll.unicode, 4, 1, 1, 3, 3, Troll.color, headPosition, [headPosition], team, Troll.rarity, removeCallback, id)
+    this.targetType = 'piece'
+    this.specialName = 'Bonk'
+    this.appliesStatuses = ['confused'];
+  }
+  async special(targetPiece: Piece): Promise<void> {
+    if (!targetPiece.immunities.confused) {
+      targetPiece.statuses.confused = true;
+    }
+    this.actions--
   }
 }
 
@@ -3683,8 +3690,6 @@ class Hedgehog extends Piece {
 
 class Peacock extends Piece {
   static iconID = 69;
-
-
   static name = "Peacock";
   static description = "A program that can confuse other programs";
   static unicode = "U+1F99A";
@@ -4321,7 +4326,7 @@ class Gorilla extends Piece {//demote
 class Octopus extends Piece {
   static iconID = 64;
   static name = "Octopus";
-  static description = "A program that can move it's head position to anywhere along it's body";
+  static description = "A program that can move it's head position to anywhere along it's body, hiding itself";
   static unicode = "U+1F419";
   static color = "rgb(19, 70, 236)";
   static rarity = 3;
@@ -4341,7 +4346,9 @@ class Octopus extends Piece {
     //move tile to head
     this.tiles.unshift(target);
     this.headPosition = target;
-
+    if (!this.statuses.exposed) {
+      this.statuses.hidden = true;
+    }
     this.actions--
   }
 }
@@ -4998,7 +5005,7 @@ class Bugle extends Piece {
   static rarity = 5;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bugle.name, Bugle.description, Bugle.unicode, 2, 1, 3, 1, 0, Bugle.color, headPosition, [headPosition], team, Bugle.rarity, removeCallback, id)
-    this.specialName = 'Rally';
+    this.specialName = 'Muster';
     this.targetType = 'group';
     this.hasFriendlySpecial = true;
     this.canAttack = false;

@@ -1,0 +1,151 @@
+Paladin - Guard
+Shield - Blockade
+Aegis - Parry
+Greatshield - Testudo
+
+Paragon - Rally
+Fairy - Bless
+Doctor - Treat
+Field Medic - Bandage
+
+Dagger - Assasinate
+Arms - Assault
+Fencer - En garde
+Lance - Charge
+
+Acorn - Grow
+Oak - Seed
+Coconut - Grow
+Palm - Fruit
+
+Cannon - Fire
+Tank - Fire
+Dynamite - Boom
+Bomb - Boom
+Archer - Volley
+
+Highwayman - Steal
+Tengu - Curse
+
+Stopwatch - Time Out
+Bug - Glitch
+Daemon - Chug
+Arch Daemon - Chug
+Oni - Haunt
+
+Elephant - Trample
+Mammoth - Trample2.0
+
+Firewall - Burn
+Dragon - Fire Breath
+Firebrand - Brand
+
+Sol - Laser
+Super - Laser
+
+Roach - Bite
+Mosquito - Bite
+Scorpion - Sting
+Centipede - Bite
+Locust - Plague
+
+Parasitic Wasp - Inject
+Bee - Sting
+Honeypot - Summon Bee
+
+Dog - Sniff
+Wolf - Sniff
+
+Fish - Swim
+Shark - Swim
+
+Bull - Charge
+Buffalo - Charge
+Bison - Charge
+Rhino - Charge
+Hippo - Charge
+
+Leopard - Pounce
+Tiger - Pounce
+Lion - Pounce
+
+Coach - Pep Talk
+Bugle - Rally
+Banner - Muster
+Scout - Report
+
+Orangutan - Pummel
+Kong - Pummel
+
+Chicken - Lay Egg
+Chick - Mature
+Egg - Hatch
+Gate - Chaperone
+Troll - Bonk
+Shovel - Dig
+Trojan - Copy
+Nerf Gun - Nerf
+Dataworm - Tunnel
+Snake - Swallow
+Copycat - Mog
+Spider - Weave
+Virus - Infect
+Vice - Freeze
+Watchman - Spot
+Magnet - Pull
+Kangaroo - Hop
+Sponge - Absorb
+Puffer - Puffup
+Nuke - BOOM
+Snowman - Snowball
+Pawn - Promote
+Larva - Feed
+Piper - Summon
+Rabbit - Breed
+Lab Rat - Fleas
+Vampire Bat - Bite
+Squid - Ink
+Wizard - Install
+Ninja - Hide
+Cupid - Charm
+G-man - Stun
+Ghost - Disappear
+Decoy - Substitute
+Jelly - Shock
+Axe - Chop
+Boomerang - Throw
+Dracula - Siphon
+UFO - abduct
+Saw - Hack
+Lighthouse - Alarm
+Torch - Shine
+Camera - Flash
+Drum - March
+Shrike - Pierce
+Vulture - Carrion
+T-Rex - I see you
+Peacock - Fan
+Gecko - Shed Tail
+Yo-yo - Yo
+Alien - Bluebeam
+Charger - Stim
+Grizzly - Maul
+Scarab - Roll
+Octopus - Morph
+Unicorn - Dash
+Tradie - Construct
+Matryoshka - Birth
+Parrot - Mimicry
+Zombie - Brains
+Lich - Raise Dead
+Lyre - Soothe
+Pentagram - Summon
+Camel - Endurance
+Scissors - Snip
+TV - Reprogram
+Swan - Cripple
+Tackle - Reel
+Top Hat - Hat Trick
+Hamster - Cheeky
+Blackwall - Mask
+Snail - Retract

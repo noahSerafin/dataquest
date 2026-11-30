@@ -29,15 +29,15 @@ function selectMode(mode: 'rogueMenu' | 'campaignMenu' | 'quickMatchMenu' | 'lev
         <p>Custom CPU or 1v1 battles</p>
       </button>
       
-      <button class="hub-btn" @click="selectMode('worldEditor')">
+      <!-- <button class="hub-btn" @click="selectMode('worldEditor')">
         <h2>World Editor</h2>
         <p>Create custom campaign worlds</p>
-      </button>
+      </button> -->
 
-      <button class="hub-btn" @click="selectMode('levelEditor')">
+      <!-- <button class="hub-btn" @click="selectMode('levelEditor')">
         <h2>Level Editor</h2>
         <p>Create custom battle levels</p>
-      </button>
+      </button> -->
     </div>
   </div>
 </template>

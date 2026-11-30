@@ -97,7 +97,7 @@ export const tutorialDialogue = {
       "id": "node_17",
       "speaker": "Clippy",
       "elementID": "piece-274ec329-8c17-4265-8c12-e9a28bcf0110",
-      "text": "Click on one of you progams to select it for placement. Then click either the green spawn point ◻ to load it, or you can cancel your placement at the top of the screen. Your turn will finish when you have used all the spawn points. On future turns, you may move and action with your already loaded programs, or place another progam next to them. You can also drag your programs into spawn points.",
+      "text": "Click on one of you progams to select it for placement. Then click either the green spawn point ◻ to load it, or you can cancel your placement to chose something else. Your turn will finish when you have used all the spawn points. On future turns, you may move and action with your already loaded programs, or place another progam next to them. You can also drag your programs into spawn points.",
     },/*
     "node_1705": {
       "id": "node_17",

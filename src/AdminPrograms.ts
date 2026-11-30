@@ -2399,7 +2399,7 @@ class Hermit extends Admin {
 class Tracker extends Admin {
   static iconID = 320;
   static name = "Tracker";
-  static description = "Exposes all enemies at the start of a round";
+  static description = "Unhides and exposes all enemies at the start of a round";
   static unicode = "U+1F43E";
   static color = "#00720fff";
   static rarity = 3;
@@ -3495,8 +3495,6 @@ class Fuel extends Admin {
 
 class Briefcase extends Admin {
   static iconID = 260;
-
-
   static name = "Bribe";
   static description = "If possible, spends $5 to lower the defences of all enemy progams by 1 at the start of a round";
   static unicode = "U+1F4BC";

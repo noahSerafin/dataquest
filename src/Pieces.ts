@@ -3185,7 +3185,9 @@ class Stopwatch extends Piece {
       targetPiece.actions += 1;
     } else {
       targetPiece.movesRemaining = 0;//get's reset anyway
-      targetPiece.statuses.disarmed = true;
+      if (!targetPiece.immunities.disarmed) {
+        targetPiece.statuses.disarmed = true;
+      }
       if (!targetPiece.immunities.frozen) {
         targetPiece.statuses.frozen = true;
       }
@@ -3257,9 +3259,9 @@ class Vampire extends Piece {
       this.actions += 1;
     }
     piece.immunities = createDefaultStatuses();
-    //if (!piece.immunities.disarmed) {
-    piece.statuses.disarmed = true;
-    //}
+    if (!piece.immunities.disarmed) {
+      piece.statuses.disarmed = true;
+    }
     this.actions--
   }
 }

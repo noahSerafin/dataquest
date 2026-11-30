@@ -191,7 +191,7 @@ const spriteStyle = computed(() => {
       <p class="stat stat-attack text-red"><span class="red-sword">⚔</span> Attack: <span class='stat'>{{ piece.getStat('attack') }}</span><span v-if="piece.damageMult > 1"> x{{ piece.damageMult }}</span></p>
       <p class="stat stat-defence text-cyan">Defence: <span class='stat'>{{ piece.getStat('defence') }}</span> <span>Left {{ shieldIcon }}: <span class="stat">{{ Math.max(0, piece.defenceRemaining) }}</span></span></p>
       <p class="stat stat-actions text-yellow">👋 Actions: <span class='stat'>{{ piece.getStat('actions') }}</span></p>
-      <p class="immunities" v-if="activeImmunities.length > 0">Immune to:
+      <p class="immunities" v-if="activeImmunities.length > 0">Immune:
         <span
         v-for="([key]) in activeImmunities"
         :key="key"
@@ -254,6 +254,7 @@ const spriteStyle = computed(() => {
   flex-direction: column;
   gap: 0.5rem;
   height: fit-content;
+  z-index: 99999;
 }
 .inventory-controller{
  left: unset;

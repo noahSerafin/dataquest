@@ -263,10 +263,13 @@
                 </span>
                 <span class="money-counter" :class="{ 'is-triggering': isMoneyTriggering }" style="text-align: left;"><strong class="text-yellow">$:</strong> {{ props.player.money }}</span>
 
-                <div v-if="!isCampaign">
-                    <span v-for="_ in (Math.max(0, Math.floor(player.lives || 0)))">
-                       {{ String.fromCodePoint(0x1FA77) }}
-                    </span>
+                <div v-if="!isCampaign" class="lives-row">
+                    <span
+                        v-for="n in (Math.max(0, Math.floor(player.lives || 0)))"
+                        :key="n"
+                        class="life-icon"
+                        :style="getSpriteStyle(468)"
+                    ></span>
                 </div>
             </div>
             <div class="admin-middle-container" ref="adminContainerRef">
@@ -347,7 +350,7 @@
         <slot />
         <div class="inventory-body">
             <h3 class="font-semibold">Programs</h3>
-            <div v-if="props.player.programs.length === 0">No programs</div>
+            <div v-if="props.player.programs.length === 0" class="empty-msg">No programs</div>
             <ul class="inventory-relative">
                 <BlueprintView
                 v-for="pieceBlueprint in player.programs"
@@ -361,7 +364,7 @@
                 />
             </ul>
             <h3 class="font-semibold mt-2">Items</h3>
-            <div v-if="props.player.items.length === 0">No items</div>
+            <div v-if="props.player.items.length === 0" class="empty-msg">No items</div>
             <ul class="inventory-relative">
                 <li
                 v-for="item in props.player.items"
@@ -388,35 +391,44 @@
 </template>
 
 <style scoped>
-    .flex{
+    .flex {
         display: flex;
         width: 100%;
     }
     .player, .inventory {
-        background-color: black;
+        font-family: 'Courier New', Courier, monospace;
+        background-color: rgba(20, 20, 20, 0.92);
+        color: white;
         width: 100%;
         display: flex;
         max-width: 1280px;
-        border: 2px solid #ccc;
-        border-radius: 0.75rem;
-        padding: 10px;
-        z-index: 50;    
+        border: 2px solid #444;
+        border-radius: 10px;
+        padding: 10px 14px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+        z-index: 50;
     }
-    .admin-header{
+    .admin-header {
         position: absolute;
-        top: 0.5rem;
+        top: 0.4rem;
         margin-left: 0.5rem;
-        span{
+        font-size: 0.95rem;
+        color: #ddd;
+        span {
             margin-right: 0.5rem;
         }
+        strong {
+            color: #2fc5eb;
+        }
     }
-    .full-width{
+    .full-width {
         align-items: center;
     }
-    .player-info{
+    .player-info {
         position: relative;
         width: 15%;
-        line-height: 1.2;
+        line-height: 1.3;
+        text-align: left;
     }
     .pin-btn {
         position: relative;
@@ -425,17 +437,26 @@
         cursor: pointer;
         margin-top: 4px;
         z-index: 1;
+        transition: transform 0.15s ease;
+    }
+    .pin-btn:hover {
+        transform: scale(1.08);
     }
     .pin-btn .node-inner {
         text-align: center;
         height: 100%;
         background: #141414;
+        border: 1px solid #444;
+        border-radius: 4px;
         color: white;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-direction: column;
         user-select: none;
+    }
+    .pin-btn:hover .node-inner {
+        border-color: #2fc5eb;
     }
     .pin-btn .pins {
         position: absolute;
@@ -470,16 +491,18 @@
     .pin-btn .pins-right {
         left: 20%;
     }
-    .os{
+    .os {
         font-size: 24px;
         margin: 0;
         text-align: left;
+        display: block;
     }
     .p1-name {
         font-weight: bold;
         color: #2fc5eb;
-        font-size: 0.95rem;
+        font-size: 1rem;
         text-align: left;
+        text-shadow: 0 0 8px rgba(47, 197, 235, 0.35);
     }
     .sprite-icon {
         width: 32px;
@@ -487,9 +510,38 @@
         display: inline-block;
         background-size: cover;
     }
-    .inventory{
+    .lives-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        align-items: center;
+        margin-top: 2px;
+    }
+    .life-icon {
+        width: 20px;
+        height: 20px;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    .inv-btn {
+        background-color: #222;
+        border: 2px solid #444;
+        color: #2fc5eb;
+        padding: 0.45rem 0.85rem;
+        border-radius: 6px;
+        font-family: 'Courier New', Courier, monospace;
+        font-weight: bold;
+        font-size: 0.95rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .inv-btn:hover:not(:disabled) {
+        background-color: #333;
+        border-color: #2fc5eb;
+        transform: scale(1.05);
+    }
+    .inventory {
         text-align: left;
-        background: #222;
         color: #fff;
         padding: 1rem;
         margin: 0;
@@ -497,63 +549,106 @@
         top: 0;
         height: 75%;
         width: 100%;
-        z-index: 99999;
-        margin: 0;
-        left: -2%;
-        background: rgba(0,0,0,0.85);
-        backdrop-filter: blur(4px);
-        .top-right{
+        z-index: 9999;
+        left: 0;
+        background-color: rgba(20, 20, 20, 0.94);
+        backdrop-filter: blur(6px);
+        border: 2px solid #444;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+        .top-right {
             position: fixed;
-            top: 0.5rem;
+            top: 0.45rem;
             right: 0.5rem;
+            background-color: #333;
+            border: 1px solid #666;
+            color: #ddd;
+            padding: 0.15rem 0.55rem;
+            border-radius: 4px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s ease;
         }
-        h3, p, button, strong{
+        .top-right:hover {
+            background-color: #444;
+            border-color: #2fc5eb;
+            color: #2fc5eb;
+        }
+        h3, p, button, strong {
             text-align: left;
             margin: 6px;
             font-size: 14px;
         }
-        
-    }
-    .inventory-head{
-        background-color: #4a4a4a;
-        padding: 0.5rem;
-        margin: -1rem -1rem 1rem -1rem;
-        border-top-left-radius: 12px;
-        border-top-right-radius: 12px;
-        p{
-            background-color: transparent;
-            margin: 0;
+        h3 {
+            color: #2fc5eb;
+            font-size: 1rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid #383838;
+            padding-bottom: 4px;
+            margin: 10px 6px 6px 6px;
+            text-shadow: 0 0 8px rgba(47, 197, 235, 0.3);
         }
     }
-    .inventory-body{
-        overflow-y: scroll;
+    .empty-msg {
+        color: #aaa;
+        font-size: 0.85rem;
+        margin: 4px 6px 10px 6px;
+    }
+    .inventory-head {
+        background-color: #222;
+        border-bottom: 2px solid #444;
+        padding: 0.6rem 0.85rem;
+        margin: -1rem -1rem 0.75rem -1rem;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        p {
+            background-color: transparent;
+            margin: 0;
+            color: #ddd;
+            font-size: 0.95rem;
+        }
+        strong {
+            color: #2fc5eb;
+            margin: 0;
+            font-size: 0.95rem;
+        }
+    }
+    .inventory-body {
+        overflow: visible;
         height: 80%;
         z-index: 2;
     }
-    .admins, .inventory-relative{
+    .admins, .inventory-relative {
         margin: 0;
         padding: 0 12px 0 12px;
         position: relative;
         display: flex;
         gap: 5px;
+        list-style: none;
     }
-    .admins{
+    .admins {
         justify-content: flex-start;
     }
-    .inventory-relative{
+    .inventory-relative {
         display: grid;
         grid-template-columns: 1fr 1fr 1fr 1fr;
         width: 50%;
     }
-    .right-container{
+    .right-container {
         width: 15%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
     }
     .z-top {
         position: relative;
         z-index: 1000;
     }
-    .admin-middle-container{
-        width: 80%;
+    .admin-middle-container {
+        width: 70%;
     }
     .admins li {
         transition: transform 0.2s ease, margin 0.2s ease, z-index 0.2s ease;
@@ -568,6 +663,9 @@
     }
     .money-counter {
         display: inline-block;
+        font-weight: bold;
+        font-size: 1rem;
+        color: #fff;
         transition: transform 0.2s ease;
     }
     @keyframes moneyTrigger {
@@ -589,10 +687,10 @@
         animation: moneyTrigger 0.5s ease-in-out;
     }
     @media (max-width: 500px) {
-        .phone-hide{
+        .phone-hide {
             display: none;
         }
-        .inventory{
+        .inventory {
             position: fixed;
             left: 7.5vw;
             top: 30vh;
@@ -600,8 +698,8 @@
             height: 40vh;
             bottom: unset;
         }
-        .inv-btn{
-            padding: 1px;
+        .inv-btn {
+            padding: 3px 6px;
             font-size: 10px;
         }
     }

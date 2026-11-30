@@ -19,8 +19,8 @@
     }
 </script>
 <template>
-    <div>
-        <span><strong>Bosses:</strong></span>
+    <div class="boss-view">
+        <span class="boss-label"><strong>Bosses:</strong></span>
         <span class="admins">
             <span v-for="(item) in props.admins"
                 :key="item.id"
@@ -43,9 +43,21 @@
 </template>
 
 <style scoped>
-    .admins{
+    .boss-view {
+        font-family: 'Courier New', Courier, monospace;
         display: flex;
-        justify-content: space-between;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+    .boss-label {
+        font-size: 0.9rem;
+        color: #2fc5eb;
+    }
+    .admins {
+        display: flex;
+        justify-content: flex-start;
+        gap: 6px;
     }
     .z-top {
         position: relative;

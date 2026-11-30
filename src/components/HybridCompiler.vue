@@ -209,21 +209,24 @@
 
 <template>
   <div class="container hybrid-compiler">
-    <h4>HYBRID COMPILER {{ String.fromCodePoint(parseInt("U+1F9EC".replace('U+', ''), 16), 0xFE0F) }}</h4>
-    <p class="padded">Choose 2 different programs to combine into 1, adding their stats and immunities together, keeping the primary program's special move and variant name.</p>
+    <div class="station-header">
+      <h2 class="station-title">HYBRID COMPILER {{ String.fromCodePoint(parseInt("U+1F9EC".replace('U+', ''), 16), 0xFE0F) }}</h2>
+      <p class="subtitle">Choose 2 different programs to combine into 1, adding their stats and immunities together while keeping the primary program's special move and variant.</p>
+    </div>
+
     <!-- Slots -->
     <div class="slots">
-        <div class="slot-container">
-            <h4>Primary</h4>
-            <!--<span>(keep special move)</span>-->
-            <div
-            label="Primary"
-            class="slot primary"
-            @mouseup="tryAssignPrimary"
-            :bp="primaryBP"
-            @remove="removePrimary"
-            >
-            <BlueprintView
+      <div class="slot-container">
+        <span class="slot-label">Primary</span>
+        <div
+          label="Primary"
+          class="slot primary"
+          :class="{ filled: !!primaryBP }"
+          @mouseup="tryAssignPrimary"
+          :bp="primaryBP"
+          @remove="removePrimary"
+        >
+          <BlueprintView
             v-if="primaryBP"
             :key="primaryBP.id"
             :blueprint="primaryBP"
@@ -231,33 +234,40 @@
             cssclass="inventory"
             :class="'placed-'+primaryBP.isPlaced"
             @select="select(primaryBP)"
-            />
-            </div>
+          />
+          <span v-else class="slot-placeholder">Drop Primary</span>
         </div>
-        <div class="slot-container">
-            <h4>Secondary</h4>
-            <div
-            label="Secondary"
-            class="slot secondary"
-            @mouseup="tryAssignSecondary"
-            :bp="secondaryBP"
-            @remove="removeSecondary"
-            >
-            <BlueprintView
-                v-if="secondaryBP"
-                :key="secondaryBP.id"
-                :blueprint="secondaryBP"
-                :tileSize="60"
-                cssclass="inventory"
-                :class="'placed-'+secondaryBP.isPlaced"
-                @select="select(secondaryBP)"
-            />
-            </div>
+      </div>
+
+      <div class="plus-divider">+</div>
+
+      <div class="slot-container">
+        <span class="slot-label">Secondary</span>
+        <div
+          label="Secondary"
+          class="slot secondary"
+          :class="{ filled: !!secondaryBP }"
+          @mouseup="tryAssignSecondary"
+          :bp="secondaryBP"
+          @remove="removeSecondary"
+        >
+          <BlueprintView
+            v-if="secondaryBP"
+            :key="secondaryBP.id"
+            :blueprint="secondaryBP"
+            :tileSize="60"
+            cssclass="inventory"
+            :class="'placed-'+secondaryBP.isPlaced"
+            @select="select(secondaryBP)"
+          />
+          <span v-else class="slot-placeholder">Drop Secondary</span>
         </div>
+      </div>
     </div>
 
     <!-- Compile -->
     <button
+      class="primary-action-btn"
       :disabled="!primaryBP || !secondaryBP"
       @click="compile"
     >
@@ -265,92 +275,217 @@
     </button>
 
     <!-- Result preview -->
-    <BlueprintView
-        v-if="resultBP"
+    <div v-if="resultBP" class="result-section">
+      <span class="slot-label">Compiled Output</span>
+      <BlueprintView
         :key="resultBP.id"
         :blueprint="resultBP"
         :tileSize="60"
         cssclass="inventory"
         :class="'placed-'+resultBP.isPlaced"
         @select="select(resultBP)"
-    />
-    <BlueprintController
-        v-if="selectedBP"
-        :piece="selectedBP"
-        mode="shop"
-        :canBuy="false"
-        :canPlace="false"
-        :defaultPosition="{ x: 0, y: 0 }"
-        @close="deselect"
-    />
-
-    <button
-      v-if="resultBP"
-      @click="collectHybrid"
-    >
-      Collect
-    </button>
-    <div class="btns">
-        <button :disabled="!primaryBP && !secondaryBP" @click="cancel">Cancel</button>
-        <button :disabled="!!resultBP" @click="skip">Skip</button>
+      />
+      <button class="primary-action-btn collect-btn" @click="collectHybrid">
+        Collect
+      </button>
     </div>
 
+    <BlueprintController
+      v-if="selectedBP"
+      :piece="selectedBP"
+      mode="shop"
+      :canBuy="false"
+      :canPlace="false"
+      :defaultPosition="{ x: 0, y: 0 }"
+      @close="deselect"
+    />
+
+    <div class="btns">
+      <button class="secondary-btn" :disabled="!primaryBP && !secondaryBP" @click="cancel">Cancel</button>
+      <button class="secondary-btn" :disabled="!!resultBP" @click="skip">Skip</button>
+    </div>
   </div>
 </template>
+
 <style scoped>
-.hybrid-compiler{
-    z-index: 3;
-    width: 99%;
-    height: 96%;
-    background-color: black;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2rem;
-    border: 1px solid white;
-    border-radius: 8px;
+.hybrid-compiler {
+  font-family: 'Courier New', Courier, monospace;
+  color: white;
+  z-index: 3;
+  width: 96%;
+  height: 92%;
+  background-color: rgba(20, 20, 20, 0.99);
+  border: 2px solid #444;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+  padding: 1.5rem 2rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.15rem;
 }
-.slots{
-    display: flex;
-    justify-content: space-between;
-    gap: 6rem;
+
+.station-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
 }
-.slot{
-    height: 80px;
-    width: 80px;
-    border: 1px solid white;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+
+.station-title {
+  font-size: 2rem;
+  margin: 0;
+  color: white;
+  text-shadow: 0 0 10px #2fc5eb;
+  letter-spacing: 1px;
 }
-.btns{
-    display: flex;
-    justify-content: space-between;
-    gap: 2rem;
+
+.subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #aaa;
+  max-width: 520px;
+  line-height: 1.35;
 }
-.padded{
-    padding: 20px;
+
+.slots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.25rem;
+}
+
+.plus-divider {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #2fc5eb;
+  margin-top: 1.4rem;
+}
+
+.slot-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slot-label {
+  font-weight: bold;
+  font-size: 0.95rem;
+  color: #2fc5eb;
+}
+
+.slot {
+  height: 84px;
+  width: 84px;
+  background-color: #141414;
+  border: 2px dashed #555;
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: all 0.2s ease;
+}
+
+.slot:hover,
+.slot.filled {
+  border-color: #2fc5eb;
+  border-style: solid;
+  box-shadow: 0 0 12px rgba(47, 197, 235, 0.2);
+}
+
+.slot-placeholder {
+  font-size: 0.72rem;
+  color: #666;
+  text-align: center;
+  padding: 4px;
+}
+
+.result-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  background-color: rgba(34, 34, 34, 0.75);
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  padding: 0.75rem 1.5rem;
+}
+
+.primary-action-btn {
+  background-color: #2fc5eb;
+  border: 2px solid #2fc5eb;
+  color: #111;
+  padding: 0.6rem 2.2rem;
+  font-size: 1.1rem;
+  font-weight: bold;
+  font-family: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.primary-action-btn:hover:not(:disabled) {
+  background-color: #55d4f5;
+  transform: scale(1.04);
+}
+
+.primary-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.collect-btn {
+  padding: 0.45rem 1.75rem;
+  font-size: 1rem;
+}
+
+.btns {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+.secondary-btn {
+  background-color: #222;
+  border: 2px solid #444;
+  color: #ddd;
+  padding: 0.5rem 1.4rem;
+  font-size: 1rem;
+  font-weight: bold;
+  font-family: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.secondary-btn:hover:not(:disabled) {
+  background-color: #333;
+  border-color: #2fc5eb;
+  color: #2fc5eb;
+}
+
+.secondary-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 @media (max-width: 500px) {
   .hybrid-compiler {
-    gap: 0.75rem;
-    padding: 0.5rem;
+    gap: 0.65rem;
+    padding: 0.85rem;
+  }
+  .station-title {
+    font-size: 1.45rem;
+  }
+  .subtitle {
+    font-size: 0.78rem;
   }
   .slots {
-    gap: 2rem;
-  }
-  .btns {
-    gap: 1rem;
-  }
-  h4 {
-    margin: 0.2rem 0;
-  }
-  .padded {
-    padding: 5px;
-    font-size: 0.8rem;
-    margin: 0;
+    gap: 1.25rem;
   }
   .slot {
     height: 70px;

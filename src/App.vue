@@ -181,6 +181,8 @@ import ControllerContainer from "./components/ControllerContainer.vue";
 import HybridCompiler from "./components/HybridCompiler.vue";
 import Collection from "./components/Collection.vue";
 import SpriteSheet from "./components/SpriteSheet.vue";
+import DebugMenu from "./components/DebugMenu.vue";
+import LoadingScreen from "./components/LoadingScreen.vue";
 import { applyTutorialTooltips, reapplyTutorialTooltips, clearTooltips, setTutorialTooltipsDisabled } from "./tutorial.ts";
 import { allTips } from "./tutorialSteps.ts";
 import { StorageManager } from "./StorageManager";
@@ -3401,6 +3403,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 const debugMode = ref<boolean>(false);
+const isLoading = ref<boolean>(true);
 function toggleDebug() {
   debugMode.value = !debugMode.value;
 }
@@ -3459,6 +3462,41 @@ function cancelConfirm() {
 </script>
 
 <template>
+  <LoadingScreen v-if="isLoading" @loaded="isLoading = false" />
+
+  <DebugMenu
+    v-if="!isLoading"
+    :debugMode="debugMode"
+    :displayEditor="displayEditor"
+    :showStats="showStats"
+    :showFastControls="showFastControls"
+    :isSoundEnabled="isSoundEnabled"
+    :isMusicEnabled="isMusicEnabled"
+    :isMobileMenuOpen="isMobileMenuOpen"
+    :hasConvenienceStore="player.hasAdmin('Convenience Store')"
+    :hasGeneSplicing="player.hasAdmin('Gene Splicing')"
+    :inGame="!['welcome', 'mainMenu', 'rogueMenu', 'campaignMenu', 'quickMatchMenu'].includes(currentAppMode)"
+    @toggleCollection="showCollection = !showCollection"
+    @swapDisplay="swapDisplay"
+    @renewBlueprints="renewBlueprints"
+    @toggleShop="toggleShop"
+    @toggleCompiler="toggleCompiler"
+    @toggleAltar="toggleAltar"
+    @toggleDuplicator="toggleDuplicator"
+    @toggleWorkbench="toggleWorkbench"
+    @toggleMap="toggleMap"
+    @showBoard="showBoard = true"
+    @requestClearSaveData="requestClearSaveData"
+    @decreaseDifficulty="decreaseDifficulty"
+    @increaseDifficulty="increaseDifficulty"
+    @toggleFastControls="toggleFastControls"
+    @toggleStats="toggleStats"
+    @toggleDebug="toggleDebug"
+    @toggleSound="toggleSound"
+    @toggleMusic="toggleMusic"
+    @toggleMobileMenu="isMobileMenuOpen = !isMobileMenuOpen"
+  />
+
   <WelcomeScreen v-if="['welcome', 'mainMenu', 'rogueMenu', 'campaignMenu', 'quickMatchMenu'].includes(currentAppMode)">
     <div v-if="currentAppMode === 'welcome'" class="welcome-ui">
       <button class="play-btn" @click="currentAppMode = 'mainMenu'">PLAY</button>
@@ -3481,69 +3519,7 @@ function cancelConfirm() {
     :progress="bgProgress"
     :edgeColor="currentCompany?.edgeColor || 'rgb(156, 201, 84)'"
     :tileColor="currentCompany?.tileColor || 'rgb(17, 31, 15)'" />
-    <div class="debug-controls" :class="{ 'mobile-open': isMobileMenuOpen }">
-      <button @click="showCollection = !showCollection" class="info-btn">Info</button>
-      <button v-if="debugMode === true" class="swap-display" @mousedown="swapDisplay()">
-        {{ displayEditor ? "Show Board" : "Show Editor" }}
-      </button>
-      <button v-if="debugMode === true" class="swap-display" @mousedown="renewBlueprints()">
-        Renew Blueprints
-      </button>
-      <button v-if="player.hasAdmin('Convenience Store') || debugMode === true" class="shop-toggle"
-        @mousedown="toggleShop()">
-        Toggle Shop 🛒
-      </button>
-      <button v-if="player.hasAdmin('Gene Splicing') || debugMode === true" class="compiler-toggle"
-        @mousedown="toggleCompiler()">
-        Toggle Compiler 🧬
-      </button>
-      <button v-if="debugMode === true" class="altar-toggle" @mousedown="toggleAltar()">
-        Toggle Altar
-      </button>
-      <button v-if="debugMode === true" class="duplicator-toggle" @mousedown="toggleDuplicator()">
-        Toggle Duplicator
-      </button>
-      <button v-if="debugMode === true" class="workbench-toggle" @mousedown="toggleWorkbench()">
-        Toggle Workbench
-      </button>
-      <button v-if="debugMode === true" class="map-toggle" @mousedown="toggleMap()">
-        Toggle Map
-      </button>
-      <button v-if="debugMode === true" class="board-toggle" @mousedown="showBoard = true">
-        Toggle Board
-      </button>
-      <button v-if="debugMode === true" class="clear-save-btn" @mousedown="requestClearSaveData()">
-        Clear Save Data
-      </button>
-      <div v-if="debugMode === true" class="flex">
-        <button class="phone-hide" @mousedown="decreaseDifficulty()">
-          -
-        </button>
-        <span>Security</span>
-        <button class="phone-hide" @mousedown="increaseDifficulty()">
-          +
-        </button>
-      </div>
-      <button class="phone-hide" @mousedown="toggleFastControls()">
-        Fast Controls
-      </button>
-      <button class="phone-hide" @mousedown="toggleStats()">
-        Live Stats: {{ showStats ? 'ON' : 'OFF' }}
-      </button>
-      <button class="phone-hide" @mousedown="toggleDebug()">
-        Debug mode
-      </button>
-      <button class="phone-hide" @mousedown="toggleSound">
-        Sound FX: {{ isSoundEnabled ? 'ON' : 'OFF' }}
-      </button>
-      <button class="phone-hide" @mousedown="toggleMusic">
-        Music: {{ isMusicEnabled ? 'ON' : 'OFF' }}
-      </button>
-    </div>
     <div class="top-hud">
-      <button class="mobile-menu-toggle" @click="isMobileMenuOpen = !isMobileMenuOpen">
-        Menu ☰
-      </button>
       <EnemyView
         :boardDisabled="boardDisabled"
         :gameStarted="gameStarted"
@@ -3656,9 +3632,6 @@ function cancelConfirm() {
         :tileColor="currentCompany.tileColor" :edgeColor="currentCompany.edgeColor" @placeOnBoard="placePieceOnBoardAt"
         @handlePieceSelect="handlePieceSelect" @deselect="deselectPiece" @movePiece="movePiece"
         @damagePieceAt="damagePieceAt" @specialActionAt="handleSpecialActionAt" @placeAt="placeAt" gameStart="true" />
-      <Collection v-if="showCollection" class="stage-panel" :class="{ active: showCollection }" @close="showCollection = false"
-        :debugMode="debugMode" :currentSeed="currentSeed" />
-      <SpriteSheet v-if="showSpriteSheet" @close="showSpriteSheet = false" />
 
       <Teleport to="body">
         <MessagingSystem 
@@ -3715,18 +3688,21 @@ function cancelConfirm() {
           @click="loadNextSector()">Next Sector</button>
       </div>
     </div>
-    
-    <div v-if="showConfirmModal" class="confirm-modal-overlay">
-      <div class="confirm-modal">
-        <h2>{{ confirmModalAction === 'forfeit' ? 'Forfeit Round?' : confirmModalAction === 'retry' ? 'Retry Round?' : confirmModalAction === 'clearSaveData' ? 'Clear Save Data?' : 'Return to Pinned State?' }}</h2>
-        <p v-if="confirmModalAction === 'forfeit'">Are you sure you want to forfeit this round? <span v-if="currentAppMode !== 'campaign'">You will lose a life!</span></p>
-        <p v-if="confirmModalAction === 'retry'">Are you sure you want to retry this round? <strong v-if="currentAppMode !== 'campaign'" style="color: red;">Warning: This will cost you 1 life.</strong></p>
-        <p v-if="confirmModalAction === 'loadPin'">Are you sure you want to return to your pinned save state? This will consume the pin.</p>
-        <p v-if="confirmModalAction === 'clearSaveData'">Are you sure? This will delete all current save data in local storage.</p>
-        <div class="modal-actions">
-          <button @click="handleConfirm">Yes</button>
-          <button @click="cancelConfirm">Cancel</button>
-        </div>
+  </div>
+
+  <Collection v-if="showCollection" @close="showCollection = false" :debugMode="debugMode" :currentSeed="currentSeed" />
+  <SpriteSheet v-if="showSpriteSheet" @close="showSpriteSheet = false" />
+
+  <div v-if="showConfirmModal" class="confirm-modal-overlay">
+    <div class="confirm-modal">
+      <h2>{{ confirmModalAction === 'forfeit' ? 'Forfeit Round?' : confirmModalAction === 'retry' ? 'Retry Round?' : confirmModalAction === 'clearSaveData' ? 'Clear Save Data?' : 'Return to Pinned State?' }}</h2>
+      <p v-if="confirmModalAction === 'forfeit'">Are you sure you want to forfeit this round? <span v-if="currentAppMode !== 'campaign'">You will lose a life!</span></p>
+      <p v-if="confirmModalAction === 'retry'">Are you sure you want to retry this round? <strong v-if="currentAppMode !== 'campaign'" style="color: #ff4444;">Warning: This will cost you 1 life.</strong></p>
+      <p v-if="confirmModalAction === 'loadPin'">Are you sure you want to return to your pinned save state? This will consume the pin.</p>
+      <p v-if="confirmModalAction === 'clearSaveData'">Are you sure? This will delete all current save data in local storage.</p>
+      <div class="modal-actions">
+        <button class="confirm-yes-btn" @click="handleConfirm">Yes</button>
+        <button class="confirm-cancel-btn" @click="cancelConfirm">Cancel</button>
       </div>
     </div>
   </div>
@@ -3773,39 +3749,58 @@ function cancelConfirm() {
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.78);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 100000;
+  font-family: 'Courier New', Courier, monospace;
 }
 .confirm-modal {
-  background: #222;
+  background: rgba(20, 20, 20, 0.95);
   color: white;
   padding: 2rem;
-  border: 2px solid #ccc;
-  border-radius: 12px;
+  border: 2px solid #444;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
   text-align: center;
   max-width: 400px;
 }
 .confirm-modal h2 {
   margin-top: 0;
+  color: #2fc5eb;
+  text-shadow: 0 0 8px rgba(47, 197, 235, 0.35);
 }
 .confirm-modal .modal-actions {
   display: flex;
-  justify-content: space-around;
+  justify-content: center;
+  gap: 1rem;
   margin-top: 1.5rem;
 }
 .confirm-modal button {
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.4rem;
   cursor: pointer;
-  background: #555;
+  background: #222;
   color: white;
-  border: 1px solid #777;
+  border: 2px solid #444;
   border-radius: 6px;
+  font-family: inherit;
+  font-weight: bold;
+  transition: all 0.15s ease;
 }
 .confirm-modal button:hover {
-  background: #777;
+  background: #333;
+  border-color: #2fc5eb;
+  color: #2fc5eb;
+}
+.confirm-modal .confirm-yes-btn {
+  background-color: #2fc5eb;
+  border-color: #2fc5eb;
+  color: #111;
+}
+.confirm-modal .confirm-yes-btn:hover {
+  background-color: #55d4f5;
+  color: #111;
 }
 .turn-switching :deep(.hidden-true) {
   opacity: 0 !important;
@@ -3906,14 +3901,46 @@ function cancelConfirm() {
 }
 
 .end-turn,
-.retry-btn {
-  border: 1px solid white;
+.retry-btn,
+.forfeit-btn {
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: bold;
+  background-color: #222;
+  color: white;
+  border: 2px solid #444;
+  border-radius: 6px;
   z-index: 9999;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
+  transition: all 0.15s ease;
 }
 
-.end-turn:disabled {
-  opacity: 0.5;
+.end-turn {
+  background-color: #2fc5eb;
+  border-color: #2fc5eb;
+  color: #111;
+}
+
+.end-turn:hover:not(:disabled) {
+  background-color: #55d4f5;
+  transform: scale(1.03);
+}
+
+.retry-btn:hover:not(:disabled),
+.forfeit-btn:hover:not(:disabled) {
+  background-color: #333;
+  border-color: #2fc5eb;
+  color: #2fc5eb;
+}
+
+.forfeit-btn:hover:not(:disabled) {
+  border-color: #ff4444;
+  color: #ff6666;
+}
+
+.end-turn:disabled,
+.retry-btn:disabled,
+.forfeit-btn:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 

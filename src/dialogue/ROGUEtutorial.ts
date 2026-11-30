@@ -134,7 +134,7 @@ export const tutorialDialogue = {
       "id": "node_19",
       "nodeID": "turn:2-path_0_1",
       "speaker": "Clippy",
-      "text": "Now the enemy has had their turn, select your Scissors or Sling, and move in range of the Potato using the arrow buttons. You will notice programs grow up to their max size when moving. Attack the Potato using the attack button in the controller, or 'A' on the program itself. You can also use the 'A' key as a hotkey. Once a program loses all of it's tiles, it is deleted. Every program gets all of its moves 🦶 each turn, as well as one action (an <span class='text-red'>attack</span> or <span class='text-yellow'>special function</span>).",
+      "text": "Now the enemy has had their turn, select your Scissors or Sling, and move in range of the Potato using the arrow buttons. You will notice programs grow up to their max size when moving. Attack the Potato using the attack button in the controller, or 'A' on the program itself. You can also use the 'A' key as a hotkey. Once a program loses all of it's tiles, it is deleted. Every program gets all of its moves 🦶 each turn, as well as one action 👋 (an <span class='text-red'>attack</span> or <span class='text-yellow'>special function</span>).",
       "choices": [
         {
           "text": "What if I get stuck?",

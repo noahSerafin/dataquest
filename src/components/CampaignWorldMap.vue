@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import MiniMap from "./MiniMap.vue";
+import MotherboardDecor, { type ObstacleBox } from "./MotherboardDecor.vue";
 import { Admin } from "../AdminPrograms";
 import { Item, Box, Genie, Gift, Pinata, Pandora, Voucher, Jar, Update2, Update3, Floppy, Life, Cake, Wand, Hourglass, Dupe } from "../Items";
 import { allBosses } from "../Bosses";
@@ -604,6 +605,34 @@ const connections = computed(() => {
   return paths;
 });
 
+const decorObstacles = computed<ObstacleBox[]>(() => {
+  const boxes: ObstacleBox[] = [];
+  const ox = mapOffsetX.value;
+  const oy = mapOffsetY.value;
+  for (const node of worldNodes.value) {
+    const x = node.position.x + ox;
+    const y = node.position.y + oy;
+    let w = 42;
+    let h = 32;
+    if (node.type === 'boss') {
+      w = 72;
+      h = 72;
+    } else if (node.type === 'level') {
+      w = 40;
+      h = 70;
+    } else if (node.type === 'start') {
+      w = 36;
+      h = 36;
+    }
+    boxes.push({ x, y, w, h });
+  }
+  return boxes;
+});
+
+const decorSeed = computed(() => {
+  return Object.keys(props.staticWorld?.nodes || {}).join('_') || 'campaign-pcb';
+});
+
 const expandedBossInfo = ref<Record<string, boolean>>({});
 function toggleBossInfo(e: Event, nodeId: string) {
     e.stopPropagation();
@@ -652,6 +681,13 @@ function handleMapMouseUpOrLeave() {
         @mouseup="handleMapMouseUpOrLeave"
         @mouseleave="handleMapMouseUpOrLeave">
         <div id='campaign-node-map' class="node-map">
+            <MotherboardDecor
+                :obstacles="decorObstacles"
+                :paths="connections"
+                :seed="decorSeed"
+                :minWidth="680"
+                :minHeight="680"
+            />
             <!-- Nodes -->
             <div v-for="node in worldNodes" :key="node.id" :id="node.id" class="node " :class="{
                 clickable: canClick(node),
@@ -822,7 +858,9 @@ function handleMapMouseUpOrLeave() {
 
 <style scoped>
 .world-map {
-    background-color: rgb(8, 47, 0);
+    font-family: 'Courier New', Courier, monospace;
+    background-color: transparent;
+    box-shadow: none;
     z-index: 3;
     display: flex;
     justify-content: center;
@@ -849,7 +887,7 @@ function handleMapMouseUpOrLeave() {
 }
 
 .map-lines {
-    z-index: -1;
+    z-index: -2;
 }
 
 .node {
@@ -1006,19 +1044,28 @@ function handleMapMouseUpOrLeave() {
 }
 
 .preview-modal {
+    font-family: 'Courier New', Courier, monospace;
     position: absolute;
     left: 10%;
     top: 16%;
     width: 80%;
     height: auto;
-    background: #111;
+    background: rgba(20, 20, 20, 0.95);
     padding: 16px;
     border: 2px solid #444;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
     color: white;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
+    z-index: 999;
+}
+
+.preview-modal h3 {
+    margin: 0 0 0.35rem 0;
+    text-shadow: 0 0 8px rgba(47, 197, 235, 0.45);
 }
 
 h5 {
@@ -1036,7 +1083,32 @@ h5 {
 .btns {
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.btns button {
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: bold;
+    background-color: #222;
+    border: 2px solid #444;
+    color: white;
+    padding: 0.45rem 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btns button:hover:not(:disabled) {
+    background-color: #333;
+    border-color: #2fc5eb;
+    color: #2fc5eb;
+    transform: scale(1.04);
+}
+
+.btns button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .boss-info,

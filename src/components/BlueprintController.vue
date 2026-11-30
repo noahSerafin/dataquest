@@ -157,7 +157,7 @@ defineEmits(["buy", "steal", "sell", "highlightPlacements", "close"])
         <p class="stat stat-range text-orange">Range: {{ piece.range }}</p>
         <p class="stat stat-attack text-red">Attack: {{ piece.attack }} <span v-if="piece.damageMult && piece.damageMult > 1">x{{ piece.damageMult }}</span></p>
         <p class="stat stat-defence text-cyan">Defence: {{ piece.defence }}</p>
-        <p v-if="activeImmunities.length > 0">Immune to:
+        <p v-if="activeImmunities.length > 0">Immune:
           <span
           v-for="([key]) in activeImmunities"
           :key="key"
@@ -210,6 +210,7 @@ defineEmits(["buy", "steal", "sell", "highlightPlacements", "close"])
 .inventory-controller {
   width: 17%;
   min-width: 180px;
+  z-index: 99999;
 }
 .shop-controller{
   z-index: 99;
@@ -295,7 +296,7 @@ p{
   .piece-controller, .inventory-controller, .skipReward-controller{
     width: 80%;
     bottom: 30%;
-    z-index: 9999;
+    z-index: 99999;
     font-size: 0.8rem;
     height: fit-content;
   }

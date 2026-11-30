@@ -246,13 +246,13 @@ function deselectAdmin() {
         >
           <strong class="text-yellow">$:</strong> {{ player2.money }}
         </span>
-        <div>
+        <div class="lives-row">
           <span
             v-for="n in Math.max(0, Math.floor(player2.lives || 0))"
             :key="n"
-          >
-            {{ String.fromCodePoint(0x1fa77) }}
-          </span>
+            class="life-icon"
+            :style="getSpriteStyle(468)"
+          ></span>
         </div>
       </div>
 
@@ -355,7 +355,7 @@ function deselectAdmin() {
         <slot />
         <div class="inventory-body">
           <h3 class="font-semibold">Programs</h3>
-          <div v-if="player2.programs.length === 0">No programs</div>
+          <div v-if="player2.programs.length === 0" class="empty-msg">No programs</div>
           <ul class="inventory-relative">
             <BlueprintView
               v-for="pieceBlueprint in player2.programs"
@@ -369,7 +369,7 @@ function deselectAdmin() {
             />
           </ul>
           <h3 class="font-semibold mt-2">Items</h3>
-          <div v-if="player2.items.length === 0">No items</div>
+          <div v-if="player2.items.length === 0" class="empty-msg">No items</div>
           <ul class="inventory-relative">
             <li
               v-for="item in player2.items"
@@ -409,8 +409,8 @@ function deselectAdmin() {
       v-if="(gameStarted || debugMode) && !boardDisabled"
       class="enemy-left"
     >
-      <span v-if="currentCompany" class="flex">
-        <div style="margin-right: 4px;">{{ currentCompany.abbr }}</div>
+      <span v-if="currentCompany" class="flex company-badge">
+        <div v-if="currentCompany.abbr" class="company-abbr">{{ currentCompany.abbr }}</div>
         <div
           v-if="currentCompany.iconID"
           class="sprite-icon"
@@ -435,16 +435,46 @@ function deselectAdmin() {
       </p>
       <p class="infamy"><strong>Infamy: </strong>{{ player.stake }}</p>
     </div>
-    <div v-if="!boardDisabled" class="enemy-bosses">
-      <BossView v-if="bossAdmins.length > 0" :admins="bossAdmins" />
+    <div v-if="!boardDisabled && bossAdmins.length > 0" class="enemy-bosses">
+      <BossView :admins="bossAdmins" />
     </div>
   </div>
 </template>
 
 <style scoped>
 .enemy-info {
+  font-family: 'Courier New', Courier, monospace;
   display: flex;
-  gap: 2rem;
+  align-items: center;
+  gap: 1.5rem;
+  background-color: rgba(20, 20, 20, 0.92);
+  border: 2px solid #444;
+  border-radius: 10px;
+  padding: 0.5rem 1.15rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  color: white;
+  margin-top: 0.35rem;
+}
+
+.enemy-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+}
+
+.company-badge {
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.company-abbr {
+  font-weight: bold;
+  color: #2fc5eb;
+  font-size: 1.05rem;
+  text-shadow: 0 0 8px rgba(47, 197, 235, 0.35);
 }
 
 .flex {
@@ -454,13 +484,16 @@ function deselectAdmin() {
 
 .player,
 .inventory {
-  background-color: black;
+  font-family: 'Courier New', Courier, monospace;
+  background-color: rgba(20, 20, 20, 0.92);
+  color: white;
   width: 100%;
   display: flex;
   max-width: 1280px;
-  border: 2px solid #ccc;
-  border-radius: 0.75rem;
-  padding: 10px;
+  border: 2px solid #444;
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
   z-index: 50;
 }
 
@@ -470,12 +503,18 @@ function deselectAdmin() {
 
 .admin-header {
   position: absolute;
-  top: 0.5rem;
+  top: 0.4rem;
   margin-left: 0.5rem;
+  font-size: 0.95rem;
+  color: #ddd;
 }
 
 .admin-header span {
   margin-right: 0.5rem;
+}
+
+.admin-header strong {
+  color: #2fc5eb;
 }
 
 .full-width {
@@ -485,14 +524,16 @@ function deselectAdmin() {
 .player-info {
   position: relative;
   width: 15%;
-  line-height: 1.2;
+  line-height: 1.3;
+  text-align: left;
 }
 
 .p1-name {
   font-weight: bold;
   color: #2fc5eb;
-  font-size: 0.95rem;
+  font-size: 1rem;
   text-align: left;
+  text-shadow: 0 0 8px rgba(47, 197, 235, 0.35);
 }
 
 .pin-btn {
@@ -502,18 +543,29 @@ function deselectAdmin() {
   cursor: pointer;
   margin-top: 4px;
   z-index: 1;
+  transition: transform 0.15s ease;
+}
+
+.pin-btn:hover {
+  transform: scale(1.08);
 }
 
 .pin-btn .node-inner {
   text-align: center;
   height: 100%;
   background: #141414;
+  border: 1px solid #444;
+  border-radius: 4px;
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   user-select: none;
+}
+
+.pin-btn:hover .node-inner {
+  border-color: #2fc5eb;
 }
 
 .pin-btn .pins {
@@ -556,21 +608,23 @@ function deselectAdmin() {
 }
 
 .preview-back-btn {
-  font-size: 1.2rem;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 1.05rem;
   font-weight: bold;
-  padding: 0.5rem 1.5rem;
-  background-color: #2563eb;
-  color: white;
-  border: 2px solid white;
-  border-radius: 8px;
+  padding: 0.45rem 1.25rem;
+  background-color: #222;
+  color: #2fc5eb;
+  border: 2px solid #2fc5eb;
+  border-radius: 6px;
   cursor: pointer;
-  margin: 0.4rem 0;
-  transition: transform 0.15s ease, background-color 0.2s ease;
+  margin: 0.2rem 0;
+  transition: all 0.2s ease;
 }
 
 .preview-back-btn:hover {
-  background-color: #1d4ed8;
-  transform: scale(1.05);
+  background-color: #2fc5eb;
+  color: #111;
+  transform: scale(1.04);
 }
 
 .enemy-bosses,
@@ -578,6 +632,13 @@ function deselectAdmin() {
 .infamy {
   position: relative;
   margin: 0;
+  font-size: 0.95rem;
+  color: #ddd;
+}
+
+.security strong,
+.infamy strong {
+  color: #2fc5eb;
 }
 
 .sprite-icon {
@@ -587,9 +648,42 @@ function deselectAdmin() {
   background-size: cover;
 }
 
+.lives-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.life-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.inv-btn {
+  background-color: #222;
+  border: 2px solid #444;
+  color: #2fc5eb;
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: bold;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.inv-btn:hover:not(:disabled) {
+  background-color: #333;
+  border-color: #2fc5eb;
+  transform: scale(1.05);
+}
+
 .inventory {
   text-align: left;
-  background: #222;
   color: #fff;
   padding: 1rem;
   margin: 0;
@@ -597,16 +691,34 @@ function deselectAdmin() {
   top: 0;
   height: 75%;
   width: 100%;
-  z-index: 99999;
-  left: -2%;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(4px);
+  z-index: 9999;
+  left: 0;
+  background-color: rgba(20, 20, 20, 0.94);
+  backdrop-filter: blur(6px);
+  border: 2px solid #444;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
 }
 
 .inventory .top-right {
   position: fixed;
-  top: 0.5rem;
+  top: 0.45rem;
   right: 0.5rem;
+  background-color: #333;
+  border: 1px solid #666;
+  color: #ddd;
+  padding: 0.15rem 0.55rem;
+  border-radius: 4px;
+  font-family: inherit;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.inventory .top-right:hover {
+  background-color: #444;
+  border-color: #2fc5eb;
+  color: #2fc5eb;
 }
 
 .inventory h3,
@@ -618,21 +730,48 @@ function deselectAdmin() {
   font-size: 14px;
 }
 
+.inventory h3 {
+  color: #2fc5eb;
+  font-size: 1rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid #383838;
+  padding-bottom: 4px;
+  margin: 10px 6px 6px 6px;
+  text-shadow: 0 0 8px rgba(47, 197, 235, 0.3);
+}
+
+.empty-msg {
+  color: #aaa;
+  font-size: 0.85rem;
+  margin: 4px 6px 10px 6px;
+}
+
 .inventory-head {
-  background-color: #4a4a4a;
-  padding: 0.5rem;
-  margin: -1rem -1rem 1rem -1rem;
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
+  background-color: #222;
+  border-bottom: 2px solid #444;
+  padding: 0.6rem 0.85rem;
+  margin: -1rem -1rem 0.75rem -1rem;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
 }
 
 .inventory-head p {
   background-color: transparent;
   margin: 0;
+  color: #ddd;
+  font-size: 0.95rem;
+}
+
+.inventory-head strong {
+  color: #2fc5eb;
+  margin: 0;
+  font-size: 0.95rem;
 }
 
 .inventory-body {
-  overflow-y: scroll;
+  overflow: visible;
   height: 80%;
   z-index: 2;
 }
@@ -644,6 +783,7 @@ function deselectAdmin() {
   position: relative;
   display: flex;
   gap: 5px;
+  list-style: none;
 }
 
 .admins {
@@ -658,6 +798,9 @@ function deselectAdmin() {
 
 .right-container {
   width: 15%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .z-top {
@@ -666,7 +809,7 @@ function deselectAdmin() {
 }
 
 .admin-middle-container {
-  width: 80%;
+  width: 70%;
 }
 
 .admins li {
@@ -685,6 +828,9 @@ function deselectAdmin() {
 
 .money-counter {
   display: inline-block;
+  font-weight: bold;
+  font-size: 1rem;
+  color: #fff;
   transition: transform 0.2s ease;
 }
 
@@ -721,8 +867,12 @@ function deselectAdmin() {
     bottom: unset;
   }
   .inv-btn {
-    padding: 1px;
+    padding: 3px 6px;
     font-size: 10px;
+  }
+  .enemy-info {
+    padding: 0.35rem 0.75rem;
+    gap: 0.75rem;
   }
 }
 </style>

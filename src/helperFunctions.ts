@@ -12,8 +12,23 @@ import iconsUrl from "../public/large-spritesheet.png";
 
 export const isSoundEnabled = ref(false);
 
-let audioCtx: AudioContext | null = null;
-const audioBufferCache = new Map<string, AudioBuffer>();
+var audioCtx: AudioContext | null = null;
+var audioBufferCache: Map<string, AudioBuffer> | undefined;
+var audioPreloadPromises: Map<string, Promise<void>> | undefined;
+
+function getBufferCache(): Map<string, AudioBuffer> {
+  if (!audioBufferCache) {
+    audioBufferCache = new Map<string, AudioBuffer>();
+  }
+  return audioBufferCache;
+}
+
+function getPreloadPromises(): Map<string, Promise<void>> {
+  if (!audioPreloadPromises) {
+    audioPreloadPromises = new Map<string, Promise<void>>();
+  }
+  return audioPreloadPromises;
+}
 
 export const spritesheetState = ref({ loaded: false, error: false });
 export { iconsUrl };
@@ -31,9 +46,17 @@ export function getSpriteStyle(iconID: number | undefined) {
 }
 
 const spriteImg = new Image();
+export const spritesheetReadyPromise = new Promise<void>((resolve) => {
+  spriteImg.onload = () => {
+    spritesheetState.value.loaded = true;
+    resolve();
+  };
+  spriteImg.onerror = () => {
+    spritesheetState.value.error = true;
+    resolve();
+  };
+});
 spriteImg.src = iconsUrl;
-spriteImg.onload = () => spritesheetState.value.loaded = true;
-spriteImg.onerror = () => spritesheetState.value.error = true;
 
 
 function getAudioContext() {
@@ -50,17 +73,27 @@ export function resumeAudioContext() {
   }
 }
 
-export async function preloadSound(url: string) {
-  if (audioBufferCache.has(url)) return;
-  try {
-    const response = await fetch(url);
-    const arrayBuffer = await response.arrayBuffer();
-    const ctx = getAudioContext();
-    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-    audioBufferCache.set(url, audioBuffer);
-  } catch (err) {
-    console.error("Failed to preload sound:", url, err);
-  }
+export async function preloadSound(url: string): Promise<void> {
+  const cache = getBufferCache();
+  if (cache.has(url)) return;
+  const promises = getPreloadPromises();
+  const existing = promises.get(url);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      const response = await fetch(url);
+      const arrayBuffer = await response.arrayBuffer();
+      const ctx = getAudioContext();
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+      cache.set(url, audioBuffer);
+    } catch (err) {
+      console.error("Failed to preload sound:", url, err);
+    }
+  })();
+
+  promises.set(url, promise);
+  return promise;
 }
 
 function playBuffer(ctx: AudioContext, buffer: AudioBuffer, rate: number) {
@@ -77,11 +110,12 @@ export function playSoundFx(url: string, rate: number = 1.0) {
   const ctx = getAudioContext();
   resumeAudioContext();
 
-  const buffer = audioBufferCache.get(url);
+  const cache = getBufferCache();
+  const buffer = cache.get(url);
   if (!buffer) {
     // Fallback: preload and play once ready
     preloadSound(url).then(() => {
-      const fallbackBuffer = audioBufferCache.get(url);
+      const fallbackBuffer = cache.get(url);
       if (fallbackBuffer && isSoundEnabled.value) {
         playBuffer(ctx, fallbackBuffer, rate);
       }

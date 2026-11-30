@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from "vue";
 import MiniMap from "./MiniMap.vue";
+import MotherboardDecor, { type ObstacleBox } from "./MotherboardDecor.vue";
 import { Admin } from "../AdminPrograms";
 import { allBosses } from "../Bosses";
 import { Item, Box, Genie, Gift, Pinata, Pandora, Voucher, Jar, Update2, Update3, Floppy, Life, Cake, Wand, Hourglass, Dupe, Pin, Bed } from "../Items";
@@ -486,6 +487,33 @@ const connections = computed(() => {
     return paths;
 });
 
+const decorObstacles = computed<ObstacleBox[]>(() => {
+    const boxes: ObstacleBox[] = [];
+    const positions = nodeDisplayPositions.value;
+    for (const node of worldNodes.value) {
+        const pos = positions[node.id];
+        if (!pos) continue;
+        const x = pos.x - 8;
+        const y = pos.y;
+        let w = 42;
+        let h = 32;
+        if (node.type === 'boss') {
+            w = 72;
+            h = 72;
+            // Also reserve space for the boss-info callout box to the right without stretching board bounds
+            boxes.push({ x: x + 65, y: y - 40, w: 165, h: 110, excludeFromBounds: true });
+        } else if (node.type === 'level') {
+            w = 40;
+            h = 70;
+        } else if (node.type === 'start') {
+            w = 36;
+            h = 36;
+        }
+        boxes.push({ x, y, w, h });
+    }
+    return boxes;
+});
+
 function generateSkipReward(): SkipReward {
     const roll = Random.next();
     if (roll < 0.4) {
@@ -709,6 +737,13 @@ watch(currentNodeId, () => {
         @mouseup="handleMapMouseUpOrLeave"
         @mouseleave="handleMapMouseUpOrLeave">
         <div class="node-map">
+            <MotherboardDecor
+                :obstacles="decorObstacles"
+                :paths="connections"
+                :seed="props.seed"
+                :minWidth="460"
+                :minHeight="580"
+            />
             <!-- Nodes -->
             <div v-for="node in worldNodes" :key="node.id" :id="node.id" class="node " :class="{
                 clickable: canClick(node),
@@ -759,16 +794,16 @@ watch(currentNodeId, () => {
                                         {{ (node.company && node.company.unicode) ? String.fromCodePoint(parseInt(node.company.unicode.replace('U+', ''), 16), 0xFE0F) : '' }}
                                     </template>
                                 </div>
-                                <div style="font-size: 14px;">
-                                    {{ String.fromCodePoint(parseInt("U+1F512".replace('U+', ''), 16), 0xFE0F) }}{{
-                                        node.difficultyMod + player.difficulty }}
-                                </div>
                             </div>
-                            <div class="boss-right" style="display: flex; align-items: center; justify-content: center; width: 50%; position: relative;">
+                            <div class="boss-right" style="display: flex; flex-direction:column; align-items: center; justify-content: center; width: 50%; position: relative;">
                                 <div class="icon" :style="getIconStyle(node, 24)">
                                     <template v-if="!getIconStyle(node).backgroundImage">
                                         {{ displayIcon(node) }}
                                     </template>
+                                </div>
+                                <div style="font-size: 14px;">
+                                    {{ String.fromCodePoint(parseInt("U+1F512".replace('U+', ''), 16), 0xFE0F) }}{{
+                                        node.difficultyMod + player.difficulty }}
                                 </div>
                                 <div class="boss-info">
                                     <strong>
@@ -885,7 +920,9 @@ watch(currentNodeId, () => {
 
 <style scoped>
 .world-map {
-    background-color: rgb(8, 47, 0);
+    font-family: 'Courier New', Courier, monospace;
+    background-color: transparent;
+    box-shadow: none;
     z-index: 3;
     display: flex;
     justify-content: center;
@@ -913,7 +950,7 @@ watch(currentNodeId, () => {
 }
 
 .map-lines {
-    z-index: -1;
+    z-index: -2;
 }
 
 .node {
@@ -1076,20 +1113,28 @@ watch(currentNodeId, () => {
 }
 
 .preview-modal {
+    font-family: 'Courier New', Courier, monospace;
     position: absolute;
     left: 10%;
     top: 16%;
     width: 80%;
     height: auto;
-    background: #111;
+    background: rgba(20, 20, 20, 0.95);
     padding: 16px;
     border: 2px solid #444;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
     color: white;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     z-index: 999;
+}
+
+.preview-modal h3 {
+    margin: 0 0 0.35rem 0;
+    text-shadow: 0 0 8px rgba(47, 197, 235, 0.45);
 }
 
 h5 {
@@ -1107,7 +1152,32 @@ h5 {
 .btns {
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.btns button {
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: bold;
+    background-color: #222;
+    border: 2px solid #444;
+    color: white;
+    padding: 0.45rem 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btns button:hover:not(:disabled) {
+    background-color: #333;
+    border-color: #2fc5eb;
+    color: #2fc5eb;
+    transform: scale(1.04);
+}
+
+.btns button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .boss-info,

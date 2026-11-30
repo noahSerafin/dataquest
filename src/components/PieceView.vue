@@ -193,7 +193,7 @@ function pieceTipClass(){
     :style="pieceStyle"
     @click="handleSelect"
   >
-    <span class="version-badge" v-if="hasVersionSuffix(piece.version)">{{ formatVersion(piece.version) }}</span>
+    <span class="version-badge" v-if="hasVersionSuffix(piece.version) && piece.name !== 'Spawn'">{{ formatVersion(piece.version) }}</span>
 
     <template v-if="!useUnicode">
       <div class="sprite-icon primary-sprite" :class="{ hybrid: !!piece.hybridIconID }" :style="spriteStyle"></div>

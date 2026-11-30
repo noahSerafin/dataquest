@@ -393,7 +393,7 @@ class Heartbreaker extends Admin {
   static description = "Makes your programs immune to being charmed on placement";
   static unicode = "U+1F494";//charmed symbol? "U+1F498";
   static color = "#7e054fff";
-  static rarity = 1;
+  static rarity = 1;//2.
   constructor() {
     super(Heartbreaker.name, Heartbreaker.description, Heartbreaker.unicode, Heartbreaker.color, 5, Heartbreaker.rarity, 'gameState', 'onPlacement')
   }
@@ -3585,7 +3585,7 @@ class Butler extends Admin {
     }
   }
 }
-//CHAIN reaction onPieceDestruction deal damage around head like bowling but deal +1 damage each time?
+//CHAIN reaction onPieceDestruction deal damage around head like bowling but deal +1 damage each time? //revised: onDealDamage, deal 1 damage to each adjacent enemy, any destroyed add +1 to count(dmg) for future damages
 export class Chain extends Admin {
   static iconID = 296;
   static name = "Chain Reaction";

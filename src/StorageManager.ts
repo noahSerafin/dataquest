@@ -20,6 +20,8 @@ const COLLECTION_KEY = 'dataquest_collection';
 const STATS_KEY = 'dataquest_stats';
 
 export const StorageManager = {
+  unlocksDisabled: false,
+
   getCollection(): PlayerCollection {
     const data = localStorage.getItem(COLLECTION_KEY);
     if (data) {
@@ -45,6 +47,7 @@ export const StorageManager = {
   },
 
   unlockPiece(name: string) {
+    if (this.unlocksDisabled) return;
     const col = this.getCollection();
     if (!col.pieces.includes(name)) {
       col.pieces.push(name);
@@ -53,6 +56,7 @@ export const StorageManager = {
   },
 
   unlockAdmin(name: string) {
+    if (this.unlocksDisabled) return;
     const col = this.getCollection();
     if (!col.admins.includes(name)) {
       col.admins.push(name);
@@ -61,6 +65,7 @@ export const StorageManager = {
   },
 
   unlockBoss(name: string) {
+    if (this.unlocksDisabled) return;
     const col = this.getCollection();
     if (!col.bosses) col.bosses = [];
     if (!col.bosses.includes(name)) {
@@ -70,6 +75,7 @@ export const StorageManager = {
   },
 
   unlockItem(name: string) {
+    if (this.unlocksDisabled) return;
     const col = this.getCollection();
     if (!col.items.includes(name)) {
       col.items.push(name);
@@ -99,6 +105,7 @@ export const StorageManager = {
   },
 
   recordOS(osunicode: string) {
+    if (this.unlocksDisabled) return;
     const stats = this.getStats();
     if (!stats.osStats[osunicode]) {
       stats.osStats[osunicode] = { totalWins: 0, winsByStake: {} };
@@ -107,6 +114,7 @@ export const StorageManager = {
   },
 
   recordWin(osunicode: string, stake: number) {
+    if (this.unlocksDisabled) return;
     const stats = this.getStats();
     if (!stats.osStats[osunicode]) {
       stats.osStats[osunicode] = { totalWins: 0, winsByStake: {} };
@@ -122,6 +130,7 @@ export const StorageManager = {
   },
 
   recordUsage(type: 'programs' | 'items' | 'admins', name: string) {
+    if (this.unlocksDisabled) return;
     const stats = this.getStats();
     if (!stats.usageStats) {
       stats.usageStats = { programs: {}, items: {}, admins: {} };
@@ -144,6 +153,7 @@ export const StorageManager = {
   },
 
   setHasPlayedOnce() {
+    if (this.unlocksDisabled) return;
     const stats = this.getStats();
     if (!stats.hasPlayedOnce) {
       stats.hasPlayedOnce = true;
@@ -152,6 +162,7 @@ export const StorageManager = {
   },
 
   recordDifficultyReached(difficulty: number) {
+    if (this.unlocksDisabled) return;
     const stats = this.getStats();
     if ((stats.highestDifficulty ?? 0) < difficulty) {
       stats.highestDifficulty = difficulty;

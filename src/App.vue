@@ -167,8 +167,11 @@ function toggleSound() {
 }
 
 import Shop from "./components/Shop.vue";
-import BossView from "./components/BossView.vue";
+import EnemyView from "./components/EnemyView.vue";
 import RoundSummary from "./components/RoundSummary.vue";
+import MatchSummary from "./components/MatchSummary.vue";
+import QuickMatchMenu from "./components/QuickMatchMenu.vue";
+import type { QuickMatchConfig } from "./components/QuickMatchMenu.vue";
 import BlueprintView from "./components/BlueprintView.vue";
 import MainMenu from "./components/MainMenu.vue";
 import RogueMenu from "./components/RogueMenu.vue";
@@ -185,9 +188,11 @@ import Altar from "./components/Altar.vue";
 import Duplicator from "./components/Duplicator.vue";
 import Workbench from "./components/Workbench.vue";
 import { Random } from "./Random";
-import { getSpriteStyle } from "./helperFunctions";
 import { allOSes } from "./Operators.ts";
 import { serializeGameState, rehydrateGameState } from "./saveSystem";
+import { generateNode } from "./nodeBuilder";
+import { processSpawnPoints } from "./worldBuilder";
+import { companies } from "./companies";
 import CampaignShop from "./components/CampaignShop.vue";
 import CampaignWorldMap from "./components/CampaignWorldMap.vue";
 import { sector0 } from "./campaignMaps/sector0.ts";
@@ -285,14 +290,50 @@ function createDefaultPlayer() {
 }
 
 const player = ref(createDefaultPlayer());
+const player1 = ref<Player>(player.value);
+const player2 = ref<Player | null>(null);
+const activeTurnPlayer = ref<1 | 2>(1);
+const isPlayer2FirstTurn = ref<boolean>(false);
 const showInventory = ref(true);
-//function closeInventory(){
-//showInventory.value = false;
-//}
+const showPlayer2Inventory = ref(false);
+const yourTurnWarningText = ref("YOUR TURN");
+const quickMatchConfig = ref<QuickMatchConfig | null>(null);
+const quickMatchRound = ref<number>(1);
+const quickMatchShopSeed = ref<string>("");
+const quickMatchWinnerLabel = ref<string>("YOU");
+const showMatchSummary = ref<boolean>(false);
+
 function toggleInventory() {
   showInventory.value = !showInventory.value;
+  if (showInventory.value) {
+    showPlayer2Inventory.value = false;
+  }
 }
-const currentAppMode = ref<'welcome' | 'mainMenu' | 'rogueMenu' | 'campaignMenu' | 'campaign' | 'worldEditor' | 'levelEditor' | 'rogue'>('welcome');
+
+function togglePlayer2Inventory() {
+  showPlayer2Inventory.value = !showPlayer2Inventory.value;
+  if (showPlayer2Inventory.value) {
+    showInventory.value = false;
+  }
+}
+
+const currentAppMode = ref<'welcome' | 'mainMenu' | 'rogueMenu' | 'campaignMenu' | 'quickMatchMenu' | 'quickMatch' | 'campaign' | 'worldEditor' | 'levelEditor' | 'rogue'>('welcome');
+const isQuickMatch = computed(() => currentAppMode.value === 'quickMatch');
+const isQuickMatch1v1 = computed(() => isQuickMatch.value && quickMatchConfig.value?.vs === '1v1');
+const isLastQuickMatchRound = computed(() => {
+  if (!quickMatchConfig.value) return true;
+  if (quickMatchRound.value >= quickMatchConfig.value.rounds) return true;
+  if (player1.value.lives <= 0) return true;
+  if (isQuickMatch1v1.value && player2.value && player2.value.lives <= 0) return true;
+  return false;
+});
+const activeTurnLabel = computed(() => {
+  if (isQuickMatch1v1.value && quickMatchConfig.value) {
+    const name = activeTurnPlayer.value === 1 ? quickMatchConfig.value.player1Name : quickMatchConfig.value.player2Name;
+    return `${name}'s turn`;
+  }
+  return (!hasFinishedTurn.value || isPlacing.value) ? "Your turn" : "Enemy turn";
+});
 const currentSeed = ref<string>("");
 const bgProgress = ref(0);
 const campaignWorldMap = ref<any>(null);
@@ -336,6 +377,8 @@ function handleMapEvent(e: string) {
 }
 
 function startCampaign(slotIndex: number, iconID: number) {
+  StorageManager.unlocksDisabled = false;
+  Piece.currentTurnVisualTeam = null;
   const existingSave = StorageManager.loadCampaignSlot(slotIndex);
   if (existingSave) {
     loadCampaignGame(slotIndex, existingSave);
@@ -426,6 +469,8 @@ function loadCampaignGame(slotIndex: number, data: any) {
 }
 
 function createNewPlayer(payload: { os: OS, seed: string, stake?: number }) {
+  StorageManager.unlocksDisabled = false;
+  Piece.currentTurnVisualTeam = null;
   bgProgress.value++;
   let { os, seed, stake: payloadStake } = payload;
   let rawSeed = seed;
@@ -573,17 +618,23 @@ function incrementMapProgress(row?: number) {
 }
 
 function openMainMenu() {
+  StorageManager.unlocksDisabled = false;
+  Piece.currentTurnVisualTeam = null;
   showBoard.value = false;
   showSummary.value = false;
+  showMatchSummary.value = false;
   showMap.value = false;
   showShop.value = false;
   showCompiler.value = false;
   showAltar.value = false;
   showDuplicator.value = false;
   showWorkbench.value = false;
+  showPlayer2Inventory.value = false;
   roundHasStarted.value = false;
   hasWonRound.value = false;
   isFirstTurn.value = true;
+  isPlayer2FirstTurn.value = false;
+  activeTurnPlayer.value = 1;
   bossAdmins.value = [];
   activePieces.value = [];
   originalPieces.value = [];
@@ -597,8 +648,218 @@ function openMainMenu() {
   pieceToPlace.value = null;
   worldSeed.value = 0;
   player.value = createDefaultPlayer();
+  player1.value = player.value;
+  player2.value = null;
   currentAppMode.value = 'mainMenu';
   sessionStorage.clear();
+}
+
+function startQuickMatch(config: QuickMatchConfig) {
+  StorageManager.unlocksDisabled = true;
+  Piece.currentTurnVisualTeam = 'player';
+  quickMatchConfig.value = config;
+  quickMatchRound.value = 1;
+  setTutorialTooltipsDisabled(true);
+  clearTooltips();
+
+  const p1 = new Player(
+    'U+1F60A',
+    config.money,
+    config.memory,
+    config.adminSlots,
+    [],
+    [],
+    [],
+    config.rounds,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    499
+  );
+  p1.difficulty = config.vs === 'cpu' ? config.difficulty : 1;
+  player1.value = p1;
+
+  if (config.vs === '1v1') {
+    const p2 = new Player(
+      'U+1F60A',
+      config.money,
+      config.memory,
+      config.adminSlots,
+      [],
+      [],
+      [],
+      config.rounds,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      499
+    );
+    p2.difficulty = 1;
+    player2.value = p2;
+  } else {
+    player2.value = null;
+  }
+
+  activeTurnPlayer.value = 1;
+  player.value = player1.value;
+  startQuickMatchShopPhase();
+}
+
+function startQuickMatchShopPhase() {
+  const config = quickMatchConfig.value;
+  if (!config) return;
+
+  const rawSeed = Math.random().toString(36).substring(2, 10).toUpperCase();
+  quickMatchShopSeed.value = rawSeed;
+  currentSeed.value = rawSeed;
+  Random.setSeed(rawSeed);
+
+  showBoard.value = false;
+  showMap.value = false;
+  showSummary.value = false;
+  showMatchSummary.value = false;
+  showCompiler.value = false;
+  showAltar.value = false;
+  showDuplicator.value = false;
+  showWorkbench.value = false;
+  roundHasStarted.value = false;
+  hasWonRound.value = false;
+  isFirstTurn.value = true;
+  isPlayer2FirstTurn.value = config.vs === '1v1';
+  bossAdmins.value = [];
+  activePieces.value = [];
+  originalPieces.value = [];
+  lastTurnPieces.value = [];
+  graveyard.value = [];
+  playerSpawns.value = [];
+  selectedPiece.value = null;
+  pieceToPlace.value = null;
+
+  activeTurnPlayer.value = 1;
+  player.value = player1.value;
+  Piece.currentTurnVisualTeam = 'player';
+  player.value.canPlace = false;
+
+  currentAppMode.value = 'quickMatch';
+  gameStarted.value = true;
+  showInventory.value = true;
+  showPlayer2Inventory.value = false;
+
+  const { blueprints, items } = generateShopStock(false);
+  const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
+  currentShop.value = {
+    shopBlueprints: blueprints,
+    shopItems: items,
+    rerollCost: initialRerollCost,
+    prevFib: 0,
+    currentFib: 1,
+    hasStolenFromThisShop: false
+  };
+  showShop.value = true;
+  canProceedFromShop.value = true;
+  shopDisabled.value = false;
+
+  if (config.vs === '1v1') {
+    yourTurnWarningText.value = `${config.player1Name.toUpperCase()}'S TURN`;
+    yourTurnWarning.value = true;
+    setTimeout(() => yourTurnWarning.value = false, 500);
+  } else {
+    yourTurnWarningText.value = "YOUR TURN";
+  }
+}
+
+async function startQuickMatchBattle() {
+  const config = quickMatchConfig.value;
+  if (!config) return;
+
+  Random.setSeed(`${quickMatchShopSeed.value}-R${quickMatchRound.value}`);
+  activeTurnPlayer.value = 1;
+  player.value = player1.value;
+  Piece.currentTurnVisualTeam = 'player';
+
+  for (const bp of player1.value.programs) bp.isPlaced = false;
+  for (const admin of player1.value.admins) admin.disabled = false;
+  if (player2.value) {
+    for (const bp of player2.value.programs) bp.isPlaced = false;
+    for (const admin of player2.value.admins) admin.disabled = false;
+  }
+
+  if (config.vs === 'cpu') {
+    const chosenCompany = config.companyName === 'Random'
+      ? Random.pick(companies)
+      : (companies.find(c => c.name === config.companyName) ?? companies[0]);
+
+    bossAdmins.value = [];
+    for (let i = 0; i < config.bosses; i++) {
+      const b = rollBoss(config.difficulty, bossAdmins.value);
+      bossAdmins.value.push(b);
+    }
+
+    const rawLevel = generateNode(config.difficulty, 0);
+    const { processedPieces } = processSpawnPoints(
+      rawLevel.pieces as any,
+      (chosenCompany.pieceList && chosenCompany.pieceList.length > 0) ? chosenCompany.pieceList : allPieces,
+      config.difficulty,
+      0
+    );
+    rawLevel.pieces = processedPieces;
+    yourTurnWarningText.value = "YOUR TURN";
+    showInventory.value = true;
+    showPlayer2Inventory.value = false;
+    await selectLevel(rawLevel, chosenCompany, 0, 0);
+  } else {
+    const chosenCompany = companies[0];
+    bossAdmins.value = [];
+    isPlayer2FirstTurn.value = true;
+
+    const rawLevel = generateNode(1, 0, {
+      spawns: config.spawns,
+      mapSize: config.mapSize,
+      is1v1: true
+    });
+    rawLevel.pieces = rawLevel.pieces.map((p: any) => {
+      const sp = new Spawn(p.headPosition, p.team);
+      sp.tiles = [p.headPosition];
+      sp.visualTeam = p.team;
+      return sp;
+    });
+
+    showInventory.value = true;
+    showPlayer2Inventory.value = false;
+    await selectLevel(rawLevel, chosenCompany, 0, 0);
+
+    yourTurnWarningText.value = `${config.player1Name.toUpperCase()}'S TURN`;
+    yourTurnWarning.value = true;
+    setTimeout(() => yourTurnWarning.value = false, 500);
+  }
+}
+
+function handleQuickMatchNextRound() {
+  const config = quickMatchConfig.value;
+  if (!config) return;
+  quickMatchRound.value++;
+  showMatchSummary.value = false;
+
+  for (const bp of player1.value.programs) bp.isPlaced = false;
+  player1.value.money += config.money;
+  if (player2.value) {
+    for (const bp of player2.value.programs) bp.isPlaced = false;
+    player2.value.money += config.money;
+  }
+
+  startQuickMatchShopPhase();
+}
+
+function handleQuickMatchReplay() {
+  if (!quickMatchConfig.value) return;
+  showMatchSummary.value = false;
+  startQuickMatch(quickMatchConfig.value);
 }
 
 function retryCurrentSeed() {
@@ -1326,7 +1587,9 @@ async function selectLevel(newLevel: Level, company: Company, difficultyMod: num
   originalPieces.value = activePieces.value.map(p => p.clone());
   //originalSpawns.value = playerSpawns.value.map(s => ({ ...s }));
   boardRef.value.clearHighlights();
-  await handleApplyAdmins('onRoundStart', '');
+  if (!isQuickMatch1v1.value) {
+    await handleApplyAdmins('onRoundStart', '');
+  }
   if (player.value.fogged) {
     foggedTiles.value = [...level.value.tiles];
     clearFog();
@@ -1592,6 +1855,7 @@ function getSerializedGameState() {
 }
 
 function saveGameState() {
+  if (currentAppMode.value !== 'rogue' && currentAppMode.value !== 'campaign') return;
   console.log('saving game');
   const serialized = getSerializedGameState();
   if (!serialized) return;
@@ -1722,6 +1986,8 @@ function applySavedState(data: any) {
 }
 
 function loadSavedGame() {
+  StorageManager.unlocksDisabled = false;
+  Piece.currentTurnVisualTeam = null;
   const data = StorageManager.getSavedGame();
   if (!data) return;
   pinnedState.value = StorageManager.getPinnedGame();
@@ -1832,6 +2098,39 @@ const openShop = (node?: any) => {
   saveGameState();
 }
 const closeShop = () => {
+  if (isQuickMatch.value && !shopDisabled.value && canProceedFromShop.value) {
+    if (isQuickMatch1v1.value && activeTurnPlayer.value === 1 && player2.value) {
+      activeTurnPlayer.value = 2;
+      player.value = player2.value;
+      Piece.currentTurnVisualTeam = 'enemy';
+      player.value.canPlace = false;
+      shopTarget.value = null;
+
+      Random.setSeed(quickMatchShopSeed.value);
+      const { blueprints, items } = generateShopStock(false);
+      const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
+      currentShop.value = {
+        shopBlueprints: blueprints,
+        shopItems: items,
+        rerollCost: initialRerollCost,
+        prevFib: 0,
+        currentFib: 1,
+        hasStolenFromThisShop: false
+      };
+      showInventory.value = false;
+      showPlayer2Inventory.value = true;
+      yourTurnWarningText.value = `${(quickMatchConfig.value?.player2Name || 'Player 2').toUpperCase()}'S TURN`;
+      yourTurnWarning.value = true;
+      setTimeout(() => yourTurnWarning.value = false, 500);
+      return;
+    }
+
+    showShop.value = false;
+    canProceedFromShop.value = false;
+    startQuickMatchBattle();
+    return;
+  }
+
   showShop.value = false;
   if (!shopDisabled.value && canProceedFromShop.value) {
     refreshShop(true);
@@ -2003,12 +2302,35 @@ function highlightPlacements(pieceBlueprint: PieceBlueprint) {
   isPlacing.value = true;
 }
 
+async function runOpponentAdminsIn1v1(trigger: AdminTrigger, id: string, piece?: Piece) {
+  if (!isQuickMatch1v1.value || !player2.value) return;
+  const prevPlayer = player.value;
+  const opponent = activeTurnPlayer.value === 1 ? player2.value : player1.value;
+  for (const p of activePieces.value) p.swapTurnPerspective();
+  player.value = opponent;
+  Piece.currentTurnVisualTeam = activeTurnPlayer.value === 1 ? 'enemy' : 'player';
+  try {
+    await handleApplyAdmins(trigger, id, piece);
+  } finally {
+    for (const p of activePieces.value) p.swapTurnPerspective();
+    player.value = prevPlayer;
+    Piece.currentTurnVisualTeam = activeTurnPlayer.value === 1 ? 'player' : 'enemy';
+  }
+}
+
 async function removePiece(piece: Piece) {
-  if (player.value.hasAdmin('Parachute') && piece.team === 'player') {
+  const opponentIn1v1 = isQuickMatch1v1.value
+    ? (activeTurnPlayer.value === 1 ? player2.value : player1.value)
+    : null;
+  const pieceOwner = piece.team === 'player'
+    ? player.value
+    : (isQuickMatch1v1.value ? opponentIn1v1 : null);
+
+  if (pieceOwner && pieceOwner.hasAdmin('Parachute')) {
     piece.tiles = [piece.headPosition];
-    const index = player.value.admins.findIndex(a => a.name === 'Parachute');
-    if (index !== -1) player.value.admins.splice(index, 1);
-    await syncLLMAdmins();
+    const index = pieceOwner.admins.findIndex(a => a.name === 'Parachute');
+    if (index !== -1) pieceOwner.admins.splice(index, 1);
+    await syncLLMAdmins(pieceOwner.admins);
   } else {
     const idx = activePieces.value.findIndex(p => p.id === piece.id);
     if (idx !== -1) {
@@ -2020,6 +2342,9 @@ async function removePiece(piece: Piece) {
       playSoundFx(dieAltSoundUrl, 1.0);
     }
     await handleApplyAdmins('onPieceDestruction', piece.id, piece);
+    if (isQuickMatch1v1.value) {
+      await runOpponentAdminsIn1v1('onPieceDestruction', piece.id, piece);
+    }
     //graveyard?
     //await nextTick();
     //checkForRoundEnd();
@@ -2135,7 +2460,8 @@ async function placePieceOnBoardAt(coord: Coordinate) {
 
   // Do not force the turn to end unless there are no player spawns left in activePieces
   const spawnsLeft = activePieces.value.some(p => p.team === 'player' && p.name === 'Spawn');
-  if (!isFirstTurn.value || ((!spawnsLeft && !hasPalette) && !player.value.hasAdmin('Dove'))) {
+  const unplacedLeft = player.value.programs.some(p => !p.isPlaced);
+  if (!isFirstTurn.value || (((!spawnsLeft || !unplacedLeft) && !hasPalette) && !player.value.hasAdmin('Dove'))) {
     await endTurn();
   }
 
@@ -2357,6 +2683,8 @@ const damagePieceAt = async (coord: Coordinate) => {
   await damageReceiver.takeDamage(damage, attackPopup);
   if (damageReceiver.team === 'player') {
     await handleApplyAdmins('onReceiveDamage', attackerPiece.id, damageReceiver)
+  } else if (isQuickMatch1v1.value && damageReceiver.team === 'enemy') {
+    await runOpponentAdminsIn1v1('onReceiveDamage', attackerPiece.id, damageReceiver);
   }
   if (attackerPiece.statuses.hidden) {
     attackerPiece.statuses.hidden = false;
@@ -2528,12 +2856,67 @@ const endRound = async (roundWon: boolean) => {
   player.value.admins.forEach(admin => {
     if (admin.onRoundEnd) admin.onRoundEnd();
   });
+  if (player2.value && player2.value !== player.value) {
+    player2.value.admins.forEach(admin => {
+      if (admin.onRoundEnd) admin.onRoundEnd();
+    });
+  }
   bossAdmins.value.forEach(admin => {
     if (admin.onRoundEnd) admin.onRoundEnd();
   });
   graveyard.value = [];
   lastTurnPieces.value = [];
   selectedPiece.value = null;
+
+  if (isQuickMatch.value) {
+    const config = quickMatchConfig.value;
+    if (isQuickMatch1v1.value && player2.value && config) {
+      const winnerNum = roundWon ? activeTurnPlayer.value : (activeTurnPlayer.value === 1 ? 2 : 1);
+      const loserPlayer = winnerNum === 1 ? player2.value : player1.value;
+      quickMatchWinnerLabel.value = winnerNum === 1 ? config.player1Name : config.player2Name;
+      hasWonRound.value = winnerNum === 1;
+
+      if (loserPlayer.hasAdmin('Onion')) {
+        const index = loserPlayer.admins.findIndex(a => a.name === 'Onion');
+        if (index !== -1) loserPlayer.admins.splice(index, 1);
+        await syncLLMAdmins(loserPlayer.admins);
+      } else {
+        loserPlayer.lives = Math.max(0, loserPlayer.lives - 1);
+      }
+
+      await handleApplyAdmins('onRoundEnd', '');
+      await runOpponentAdminsIn1v1('onRoundEnd', '');
+    } else {
+      if (roundWon) {
+        hasWonRound.value = true;
+        quickMatchWinnerLabel.value = 'YOU';
+        await handleApplyAdmins('onRoundEnd', '');
+      } else {
+        hasWonRound.value = false;
+        quickMatchWinnerLabel.value = 'CPU';
+        if (player.value.hasAdmin('Onion')) {
+          const index = player.value.admins.findIndex(a => a.name === 'Onion');
+          if (index !== -1) player.value.admins.splice(index, 1);
+          await syncLLMAdmins();
+        } else {
+          player.value.lives = Math.max(0, player.value.lives - 1);
+          await handleApplyAdmins('onRoundLoss', '');
+        }
+      }
+    }
+
+    activePieces.value = [];
+    originalPieces.value = [];
+    player1.value.canPlace = false;
+    player1.value.fogged = false;
+    if (player2.value) {
+      player2.value.canPlace = false;
+      player2.value.fogged = false;
+    }
+    showMatchSummary.value = true;
+    return;
+  }
+
   if (roundWon) {
     hasWonRound.value = true;
     player.value.roundSummaryEvents = [];
@@ -2685,7 +3068,7 @@ const endTurn = async () => {
       await piece.applyStatusEffects(statusMult);
       piece.resetDefence();
     }
-    if (piece.team === 'enemy') {
+    if (piece.team === 'enemy' && !isQuickMatch1v1.value) {
       await piece.resetTempModifiers();
       piece.actions = 1;
       await piece.applyStartingStatusEffects(statusMult);
@@ -2693,6 +3076,76 @@ const endTurn = async () => {
       piece.willRetaliate = false;
     }
   };
+
+  if (isQuickMatch1v1.value && player2.value) {
+    checkForRoundEnd();
+    if (!roundHasStarted.value) return;
+
+    const wasP1FirstTurn = isFirstTurn.value && activeTurnPlayer.value === 1;
+    const wasP2FirstTurn = isFirstTurn.value && activeTurnPlayer.value === 2;
+
+    if (wasP2FirstTurn) {
+      isFirstTurn.value = false;
+      isPlayer2FirstTurn.value = false;
+    }
+
+    // Swap piece teams ('player' <-> 'enemy') while preserving visualTeam
+    for (const piece of activePieces.value) {
+      piece.swapTurnPerspective();
+    }
+
+    activeTurnPlayer.value = activeTurnPlayer.value === 1 ? 2 : 1;
+    player.value = activeTurnPlayer.value === 1 ? player1.value : player2.value;
+    Piece.currentTurnVisualTeam = activeTurnPlayer.value === 1 ? 'player' : 'enemy';
+
+    await handleApplyAdmins('onEnemyTurnEnd', '');
+
+    if (wasP2FirstTurn) {
+      await handleApplyAdmins('onRoundStart', '');
+      await runOpponentAdminsIn1v1('onRoundStart', '');
+    }
+
+    const incomingStatusMult = player.value.statusMult;
+    for (const piece of activePieces.value) {
+      if (piece.team === 'player' && piece.name !== 'Spawn') {
+        await piece.resetTempModifiers();
+        piece.actions = 1;
+        await piece.applyStartingStatusEffects(incomingStatusMult);
+        piece.resetMoves();
+        piece.willRetaliate = false;
+      }
+    }
+
+    playerSpawns.value = newPlacementHighlights();
+    if (wasP1FirstTurn && isPlayer2FirstTurn.value) {
+      isPlacing.value = true;
+    }
+
+    if (showInventory.value || showPlayer2Inventory.value) {
+      showInventory.value = activeTurnPlayer.value === 1;
+      showPlayer2Inventory.value = activeTurnPlayer.value === 2;
+    }
+
+    player.value.canPlace = true;
+    player.value.canMove = true;
+    player.value.canAction = true;
+    await handleApplyAdmins('onTurnStart', '');
+    if (player.value.fogged) {
+      foggedTiles.value = [...level.value.tiles];
+      clearFog();
+    }
+    checkForRoundEnd();
+    if (!roundHasStarted.value) return;
+    hasFinishedTurn.value = false;
+    const activeName = activeTurnPlayer.value === 1
+      ? (quickMatchConfig.value?.player1Name || 'Player 1')
+      : (quickMatchConfig.value?.player2Name || 'Player 2');
+    yourTurnWarningText.value = `${activeName.toUpperCase()}'S TURN`;
+    yourTurnWarning.value = true;
+    setTimeout(() => yourTurnWarning.value = false, 500);
+    return;
+  }
+
   await enemyTurn(currentActivePieces);
   if (!roundHasStarted.value) return;
   //player piece tempstats reset
@@ -2727,6 +3180,7 @@ const endTurn = async () => {
   }
   hasFinishedTurn.value = false;
   if (roundHasStarted.value) {
+    yourTurnWarningText.value = "YOUR TURN";
     yourTurnWarning.value = true;
     setTimeout(() => yourTurnWarning.value = false, 500);
   }
@@ -2934,7 +3388,7 @@ function cancelConfirm() {
 </script>
 
 <template>
-  <WelcomeScreen v-if="['welcome', 'mainMenu', 'rogueMenu', 'campaignMenu'].includes(currentAppMode)">
+  <WelcomeScreen v-if="['welcome', 'mainMenu', 'rogueMenu', 'campaignMenu', 'quickMatchMenu'].includes(currentAppMode)">
     <div v-if="currentAppMode === 'welcome'" class="welcome-ui">
       <button class="play-btn" @click="currentAppMode = 'mainMenu'">PLAY</button>
     </div>
@@ -2947,6 +3401,8 @@ function cancelConfirm() {
       @increaseStake="increaseStake" @decreaseStake="decreaseStake" @setStake="stake = $event" />
       
     <CampaignMenu v-if="currentAppMode === 'campaignMenu'" @back="currentAppMode = 'mainMenu'" @startCampaign="startCampaign" class="stage-panel active" />
+
+    <QuickMatchMenu v-if="currentAppMode === 'quickMatchMenu'" @back="currentAppMode = 'mainMenu'" @startMatch="startQuickMatch" class="stage-panel active" />
   </WelcomeScreen>
   
   <div class="app-root" v-else>
@@ -3017,25 +3473,33 @@ function cancelConfirm() {
       <button class="mobile-menu-toggle" @click="isMobileMenuOpen = !isMobileMenuOpen">
         Menu ☰
       </button>
-      <div class="enemy-info">
-        <button v-if="boardDisabled" class="preview-back-btn" @click="closeDisabledBoard()">← Back to Map</button>
-        <div v-if="(gameStarted || debugMode) && !boardDisabled" class="enemy-left">
-          <span v-if="currentCompany" class="flex">
-            <div style="margin-right: 4px;">{{ currentCompany.abbr }}</div>
-            <div v-if="currentCompany.iconID" class="sprite-icon" :style="getSpriteStyle(currentCompany.iconID)"></div>
-            <div v-else>{{ currentCompany.unicode ? String.fromCodePoint(parseInt(currentCompany.unicode.replace('U+', ''), 16), 0xFE0F) : '' }}</div>
-          </span>
-          <p class="security"><strong>Security: </strong>{{ player.difficulty }}<span
-          v-if="player.extraDifficulty > 0"> + {{ player.extraDifficulty }}</span></p>
-          <p class="infamy"><strong>Infamy: </strong>{{ player.stake }}</p>
-        </div>
-        <div v-if="!boardDisabled" class="enemy-bosses">
-          <BossView v-if="bossAdmins.length > 0" :admins="bossAdmins" />
-        </div>
-      </div>
+      <EnemyView
+        :boardDisabled="boardDisabled"
+        :gameStarted="gameStarted"
+        :debugMode="debugMode"
+        :currentCompany="currentCompany"
+        :player="player"
+        :bossAdmins="bossAdmins"
+        :is1v1="isQuickMatch1v1"
+        :player2="player2"
+        :player2Name="quickMatchConfig?.player2Name"
+        :showPlayer2Inventory="showPlayer2Inventory"
+        :isPlayer2Active="isQuickMatch1v1 && activeTurnPlayer === 2"
+        :selectedPiece="selectedPiece"
+        @closeDisabledBoard="closeDisabledBoard"
+        @togglePlayer2Inventory="togglePlayer2Inventory"
+        @selectBlueprint="handleBlueprintSelect"
+        @highlightPlacements="highlightPlacements"
+        @startPlacementDrag="startPlacementDrag"
+        @sellBlueprint="sellBlueprint"
+        @sellItem="sellItem"
+        @applyItem="handleApplyItem"
+        @sellAdmin="sellAdmin"
+        @reorderAdmins="handleReorderAdmins"
+      />
       <div v-if="!displayEditor && roundHasStarted" class="player-helper">
         <div class="player-helper-left">
-          <div v-if="roundHasStarted" class="turn-info">{{ (!hasFinishedTurn || isPlacing) ? "Your turn" : "Enemy turn" }}</div>
+          <div v-if="roundHasStarted" class="turn-info">{{ activeTurnLabel }}</div>
           <div v-if="isPlacing && pieceToPlace">
             <p style="margin: 0">Loading:</p>
           </div>
@@ -3049,14 +3513,26 @@ function cancelConfirm() {
       </div>
     </div>
     <div class="stage">
-      <h1 class="yourTurnWarning" v-if="yourTurnWarning">YOUR TURN</h1>
+      <h1 class="yourTurnWarning" v-if="yourTurnWarning">{{ yourTurnWarningText }}</h1>
       
       <WorldEditor v-if="currentAppMode === 'worldEditor'" class="stage-panel active" />
+
+      <MatchSummary
+        v-if="showMatchSummary"
+        class="stage-panel active"
+        :winnerLabel="quickMatchWinnerLabel"
+        :currentRound="quickMatchRound"
+        :totalRounds="quickMatchConfig?.rounds ?? 1"
+        :isLastRound="isLastQuickMatchRound"
+        @nextRound="handleQuickMatchNextRound"
+        @replay="handleQuickMatchReplay"
+        @mainMenu="openMainMenu"
+      />
 
       <RoundSummary v-if="showSummary" class="stage-panel" :class="{ active: showSummary }" :hasWonRound="hasWonRound"
         :player="player" :bosses="bossAdmins" :roundHasStarted="roundHasStarted" :isCampaign="currentAppMode === 'campaign'" :currentSeed="currentSeed" :nodeId="activeSummaryNodeId" @proceedFromEndOfRound="handleProceed"
         @reloadLevel="reloadLevel" @mainMenu="openMainMenu" @returnToMap="handleReturnToMap" @retrySeed="retryCurrentSeed" />
-      <WorldMap ref="worldMapRef" v-if="!displayEditor && currentAppMode !== 'campaign'" class="stage-panel" :class="{ active: showMap }"
+      <WorldMap ref="worldMapRef" v-if="!displayEditor && currentAppMode === 'rogue'" class="stage-panel" :class="{ active: showMap }"
         :allLevels="level1Levels" :player="player" :seed="combinedMapSeed" :cssclass="mapClass" :bosses="bossAdmins"
         :staticWorld="campaignWorldMap"
         @selectLevel="selectLevel" @previewLevel="openDisabledBoard" @openShop="openShop" @openDisabledShop="openDisabledShop"
@@ -3118,7 +3594,8 @@ function cancelConfirm() {
     </div>
     <div v-if="gameStarted || debugMode" class="player-area">
       <!-- PlayerView + End Turn / Retry -->
-      <PlayerView v-if="!displayEditor" ref="playerViewRef" :player="player" :showInventory="showInventory" :selectedPiece="selectedPiece" :isCampaign="currentAppMode === 'campaign'" :hasPin="!!pinnedState"
+      <PlayerView v-if="!displayEditor" ref="playerViewRef" :player="isQuickMatch1v1 ? player1 : player" :showInventory="showInventory" :selectedPiece="selectedPiece" :isCampaign="currentAppMode === 'campaign'" :hasPin="!!pinnedState && !isQuickMatch"
+        :playerName="isQuickMatch1v1 ? quickMatchConfig?.player1Name : undefined" :isPlayerActive="!isQuickMatch1v1 || activeTurnPlayer === 1"
         @selectBlueprint="handleBlueprintSelect" @deselectPiece="deselectPiece"
         @highlightPlacements="highlightPlacements" @sellBlueprint="sellBlueprint" @sellItem="sellItem"
         @applyItem="handleApplyItem" @sellAdmin="sellAdmin" @reorderAdmins="handleReorderAdmins"

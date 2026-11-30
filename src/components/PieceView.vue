@@ -187,7 +187,7 @@ function pieceTipClass(){
 
 <template>
   <div
-  :class="`piece ${piece.headPosition.x}-${piece.headPosition.y} ${cssclass}-piece ${props.piece.variantName ? ('variant-program v_'+piece.variantName) : ''} ${props.piece.extraUnicode ? 'hybrid' : ''} team-${piece.team} taking-damage-${piece.isTakingDamage} triggering-${piece.isTriggering} hidden-${piece.statuses.hidden} tiles:(${piece.tiles.toString()}) redacted-${piece.redacted} ${pieceTipClass()}`"
+  :class="`piece ${piece.headPosition.x}-${piece.headPosition.y} ${cssclass}-piece ${props.piece.variantName ? ('variant-program v_'+piece.variantName) : ''} ${props.piece.extraUnicode ? 'hybrid' : ''} team-${piece.team} visual-team-${piece.visualTeam || piece.team} taking-damage-${piece.isTakingDamage} triggering-${piece.isTriggering} hidden-${piece.statuses.hidden} tiles:(${piece.tiles.toString()}) redacted-${piece.redacted} ${pieceTipClass()}`"
     :name="piece?.hybridName? piece.hybridName : piece?.name"
     :id="'piece-'+piece?.id"
     :style="pieceStyle"
@@ -254,7 +254,7 @@ function pieceTipClass(){
   <div
     v-for="(tile, index) in (bodyTiles || [])"
     :key="index"
-    :class="`piece-tile ${tile.x}-${tile.y} ${getDirectionClass(tile, index+1)} team-${piece.team} hidden-${piece.statuses.hidden} redacted-${piece.redacted}`"
+    :class="`piece-tile ${tile.x}-${tile.y} ${getDirectionClass(tile, index+1)} team-${piece.team} visual-team-${piece.visualTeam || piece.team} hidden-${piece.statuses.hidden} redacted-${piece.redacted}`"
     :style="{
       ...pieceStyle,
       ...getTileStyle(tile),
@@ -272,7 +272,7 @@ function pieceTipClass(){
   border: outset;
   overflow: visible;
 }
-.team-enemy{
+.visual-team-enemy{
   border: outset red;
 }
 .piece:not(.team-enemy.hidden-true):hover{

@@ -70,13 +70,17 @@
     preloadSound(selectSoundUrl);
     preloadSound(cashOutSoundUrl);
 
-    const props = defineProps<{
+    const props = withDefaults(defineProps<{
         player: Player,
         showInventory: boolean,
         selectedPiece?: PieceBlueprint | any | null,
         isCampaign?: boolean,
-        hasPin?: boolean
-    }>();
+        hasPin?: boolean,
+        playerName?: string,
+        isPlayerActive?: boolean
+    }>(), {
+        isPlayerActive: true
+    });
 
     const isMoneyTriggering = ref(false);
     let moneyTriggerTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -123,6 +127,7 @@
     const selectedAdmin = ref<Item | null>(null)
     
     function openInventoryController(piece: PieceBlueprint) {
+        if (!props.isPlayerActive) return;
         emit('selectBlueprint', piece);
     }
 
@@ -132,6 +137,7 @@
     );
 
     function onUseItem(item: Item) {
+        if (!props.isPlayerActive) return;
         if(props.selectedPiece && !('tiles' in props.selectedPiece) && item.targetType === 'blueprint'){
             emit("applyItem", { item, id: props.selectedPiece.id })  
         } else {//not for a blueprint so no id needed, may change later
@@ -226,6 +232,7 @@
     }
 
     function startPlacementDrag(bp: PieceBlueprint) {
+        if (!props.isPlayerActive) return;
         emit("highlightPlacements", bp)
         emit("startPlacementDrag", bp)
     }
@@ -247,7 +254,8 @@
         <div class="flex full-width">
             <!-- Money -->
             <div class="player-info">
-                <span class="os">
+                <div v-if="playerName" class="p1-name">{{ playerName }}</div>
+                <span v-else class="os">
                     <div v-if="player.iconID !== undefined && player.iconID >= 0" class="sprite-icon" :style="getSpriteStyle(player.iconID)"></div>
                     <template v-else>
                         {{ String.fromCodePoint(parseInt(player.osunicode.replace('U+', ''), 16), 0xFE0F) }}
@@ -333,7 +341,7 @@
     <div id="inventory" v-if="showInventory" class="inventory mt-3 border-t pt-2" :style="{ transform: `translate(${dragState.x}px, ${dragState.y}px)` }">
         <!-- Memory -->
         <div class="inventory-head" @mousedown="startDrag" @touchstart="startDrag" :style="{ cursor: isDragging ? 'grabbing' : 'grab' }">
-            <p><strong>Memory:</strong> {{ memoryUsage }}</p>
+            <p><strong>{{ playerName ? `${playerName} — ` : '' }}Memory:</strong> {{ memoryUsage }}</p>
             <button class="top-right" @click="$emit('closeInventory')">X</button>
         </div>
         <div class="inventory-body">
@@ -365,8 +373,8 @@
                     cssclass="inventory"
                     :tileSize="70"
                     :canBuy= "false"
-                    :showController="(selectedItem === item)"
-                    @sell="$emit('sellItem', item.id)"
+                    :showController="(selectedItem === item && isPlayerActive)"
+                    @sell="isPlayerActive ? $emit('sellItem', item.id) : undefined"
                     @use="onUseItem"
                     @select="selectItem"
                     @deselect="deselectItem"
@@ -464,6 +472,12 @@
     .os{
         font-size: 24px;
         margin: 0;
+        text-align: left;
+    }
+    .p1-name {
+        font-weight: bold;
+        color: #2fc5eb;
+        font-size: 0.95rem;
         text-align: left;
     }
     .sprite-icon {

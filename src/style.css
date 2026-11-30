@@ -127,7 +127,6 @@ body,
   justify-content: space-between;
   pointer-events: none;
   /* avoids blocking board */
-  background-color: black;
 }
 
 .top-hud>* {

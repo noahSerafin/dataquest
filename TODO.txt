@@ -49,7 +49,9 @@ NEXT
 Make clippy messages use formatted description
 visual rework, proper menu - add prev-skip btns to music, loading screen
 add colored border to controller for team
-Quick match mode
+Quick match mode - 
+    decide onRoundStartAdmins purpose: tirgger on second turn? (after placing)
+    make different teams pieces more obvious - thicker border? Use negative filter?
 preview modal slide in
 sound effects
     crunch/bite for blueprint target items

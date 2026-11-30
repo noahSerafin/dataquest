@@ -2,10 +2,10 @@
 
 
 const emit = defineEmits<{
-  (e: 'selectMode', mode: 'rogueMenu' | 'campaignMenu' | 'levelEditor' | 'worldEditor'): void;
+  (e: 'selectMode', mode: 'rogueMenu' | 'campaignMenu' | 'quickMatchMenu' | 'levelEditor' | 'worldEditor'): void;
 }>();
 
-function selectMode(mode: 'rogueMenu' | 'campaignMenu' | 'levelEditor' | 'worldEditor') {
+function selectMode(mode: 'rogueMenu' | 'campaignMenu' | 'quickMatchMenu' | 'levelEditor' | 'worldEditor') {
   emit('selectMode', mode);
 }
 </script>
@@ -22,6 +22,11 @@ function selectMode(mode: 'rogueMenu' | 'campaignMenu' | 'levelEditor' | 'worldE
       <button class="hub-btn" @click="selectMode('campaignMenu')">
         <h2>Campaign Mode</h2>
         <p>Play authored level sets</p>
+      </button>
+
+      <button class="hub-btn" @click="selectMode('quickMatchMenu')">
+        <h2>Quick Match</h2>
+        <p>Custom CPU or 1v1 battles</p>
       </button>
       
       <button class="hub-btn" @click="selectMode('worldEditor')">

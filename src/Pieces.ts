@@ -87,7 +87,9 @@ export abstract class Piece {
   movesRemaining: number
   defenceRemaining: number
   actions: number
+  static currentTurnVisualTeam: 'player' | 'enemy' | null = null;
   team: string //'player' or 'enemy'
+  visualTeam: string //'player' or 'enemy' (persistent player1 vs player2/enemy color)
   rarity: number
   iconID: number
 
@@ -124,6 +126,9 @@ export abstract class Piece {
     this.defenceRemaining = this.getStat('defence') // default to full moves at start of turn
     this.actions = 1
     this.team = team
+    this.visualTeam = Piece.currentTurnVisualTeam === 'enemy'
+      ? (team === 'enemy' ? 'player' : 'enemy')
+      : (team === 'enemy' ? 'enemy' : 'player')
     this.rarity = rarity
     this.removeCallback = removeCallback
     this.id = id ?? crypto.randomUUID()
@@ -465,8 +470,13 @@ export abstract class Piece {
       copy.variantName = this.variantName;
     }
     copy.version = this.version;
+    copy.visualTeam = this.visualTeam;
 
     return copy;
+  }
+
+  swapTurnPerspective() {
+    this.team = this.team === 'player' ? 'enemy' : 'player';
   }
 }
 
@@ -480,6 +490,11 @@ export class Spawn extends Piece {
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Spawn.name, Spawn.description, Spawn.unicode, 1, 0, 0, 0, 0, Spawn.color, headPosition, [headPosition], team, 1, removeCallback, id);
     this.canAttack = false;
+  }
+  async takeDamage(_damage: number, existingPopup?: any) {
+    if (existingPopup) {
+      this.releasePopup(existingPopup);
+    }
   }
 }
 
@@ -4396,6 +4411,7 @@ class Coat extends Piece {
       target.team = 'enemy';
       target.color = 'black';
     }
+    target.visualTeam = target.visualTeam === 'enemy' ? 'player' : 'enemy';
     this.actions--
     this.removeCallback?.(this);
   }

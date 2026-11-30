@@ -258,11 +258,23 @@ function growEnemy(
   return result;
 }
 
-export function generateNode(difficulty: number, stake: number = 0): Level {
-    const enemyCount = randInt(difficulty+1, difficulty + 2);
+export interface GenerateNodeOptions {
+    spawns?: number;
+    mapSize?: number;
+    is1v1?: boolean;
+}
 
-    const minSize = 6;
-    const maxSize = Math.min(12, Math.max(6, enemyCount + 5));
+export function generateNode(difficulty: number, stake: number = 0, options?: GenerateNodeOptions): Level {
+    const enemyCount = options?.spawns !== undefined
+        ? Math.max(1, options.spawns)
+        : randInt(difficulty+1, difficulty + 2);
+
+    const minSize = options?.mapSize !== undefined
+        ? Math.max(6, options.mapSize - 2)
+        : 6;
+    const maxSize = options?.mapSize !== undefined
+        ? Math.max(6, options.mapSize)
+        : Math.min(12, Math.max(6, enemyCount + 5));
 
     const widthIsMax = Random.bool(0.5);
 
@@ -299,17 +311,23 @@ export function generateNode(difficulty: number, stake: number = 0): Level {
     console.log('player start:', playerTile);
     const distances = computeDistancesFrom(playerTile, carvedTiles);//function to find invalid tiles
 
-    const validEnemyTiles: Coordinate[] = tiles.filter(tile => {
+    let validEnemyTiles: Coordinate[] = tiles.filter(tile => {
         const d = distances.get(key(tile.x, tile.y));
         return d !== undefined && d >= 6;
     });
+
+    if (validEnemyTiles.length < enemyCount) {
+        validEnemyTiles = tiles
+            .filter(tile => !(tile.x === playerTile.x && tile.y === playerTile.y))
+            .sort((a, b) => (distances.get(key(b.x, b.y)) ?? 0) - (distances.get(key(a.x, a.y)) ?? 0));
+    }
     
     const shuffled: Coordinate[] = shuffle([...validEnemyTiles]);
     const headPositions = shuffled.slice(0, enemyCount);
     //something here to randomly assign enemy headpostions from the valid tiles
 
     let enemySpawns: any[] = [];
-    for (let index = 0; index < enemyCount; index++) {
+    for (let index = 0; index < headPositions.length; index++) {
         const enemy = {"id": crypto.randomUUID(),
             "name": "Spawn",
             "team": "enemy",
@@ -369,7 +387,7 @@ export function generateNode(difficulty: number, stake: number = 0): Level {
         availableTiles
       );
         
-      spawn.tiles = grownTiles;
+      spawn.tiles = options?.is1v1 ? [spawn.headPosition] : grownTiles;
     }
       /*grownTiles.forEach(tile => {
         availableTiles.delete(key(tile.x, tile.y));//remove from available for next enemy
@@ -393,57 +411,45 @@ export function generateNode(difficulty: number, stake: number = 0): Level {
     
     // Check stake limits for generated extra spawns
     let maxExtraSpawns = 2; // base stake 0
-    if (stake >= 3) {
+    if (options?.spawns !== undefined) {
+      maxExtraSpawns = Math.max(0, options.spawns - 1);
+    } else if (stake >= 3) {
       maxExtraSpawns = 0;
     } else if (stake >= 1) {
       maxExtraSpawns = 1;
     }
 
-    if (maxExtraSpawns > 0) {
-      // First 50% chance to add a spawn within 2 spaces of the first generated spawn
-      //if (Random.bool(0.8)) { base off player infamy
-        const candidates = tiles.filter(t => {
+    for (let s = 0; s < maxExtraSpawns; s++) {
+      let candidates = tiles.filter(t => {
         const dist = Math.abs(t.x - playerTile.x) + Math.abs(t.y - playerTile.y);
         return dist >= 1 && dist <= 2 && !occupiedKeys.has(key(t.x, t.y));
       });
-      
-      if (candidates.length > 0) {
-        const pickedTile = Random.pick(candidates);
-        occupiedKeys.add(key(pickedTile.x, pickedTile.y));
-        
-        extraPlayerSpawns.push({
-          "id": crypto.randomUUID(),
-          "name": "Spawn",
-          "team": "player",
-          "headPosition": pickedTile,
-          "tiles": [pickedTile],
-          "rarity": 1
-        });
-        
-          if (maxExtraSpawns > 1) {
-            // Second 50% chance to spawn another in the same range in a different spot if the first was successful
-            //if (Random.bool(0.5)) { base off player infamy
-              const secondCandidates = tiles.filter(t => {
-              const dist = Math.abs(t.x - playerTile.x) + Math.abs(t.y - playerTile.y);
-              return dist >= 1 && dist <= 2 && !occupiedKeys.has(key(t.x, t.y));
-            });
-            
-            if (secondCandidates.length > 0) {
-              const secondPickedTile = Random.pick(secondCandidates);
-              occupiedKeys.add(key(secondPickedTile.x, secondPickedTile.y));
-              
-              extraPlayerSpawns.push({
-                "id": crypto.randomUUID(),
-                "name": "Spawn",
-                "team": "player",
-                "headPosition": secondPickedTile,
-                "tiles": [secondPickedTile],
-                "rarity": 1
-              });
-            }
-          //}
+
+      if (candidates.length === 0 && options?.spawns !== undefined) {
+        const remaining = tiles
+          .filter(t => !occupiedKeys.has(key(t.x, t.y)))
+          .sort((a, b) =>
+            (Math.abs(a.x - playerTile.x) + Math.abs(a.y - playerTile.y)) -
+            (Math.abs(b.x - playerTile.x) + Math.abs(b.y - playerTile.y))
+          );
+        if (remaining.length > 0) {
+          candidates = [remaining[0]];
         }
       }
+
+      if (candidates.length === 0) break;
+
+      const pickedTile = Random.pick(candidates);
+      occupiedKeys.add(key(pickedTile.x, pickedTile.y));
+
+      extraPlayerSpawns.push({
+        "id": crypto.randomUUID(),
+        "name": "Spawn",
+        "team": "player",
+        "headPosition": pickedTile,
+        "tiles": [pickedTile],
+        "rarity": 1
+      });
     }
     return {
         name: `Gen-${difficulty}-${crypto.randomUUID().substring(0, 7)}`,

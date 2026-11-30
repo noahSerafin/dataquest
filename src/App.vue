@@ -294,6 +294,11 @@ const player1 = ref<Player>(player.value);
 const player2 = ref<Player | null>(null);
 const activeTurnPlayer = ref<1 | 2>(1);
 const isPlayer2FirstTurn = ref<boolean>(false);
+const shopsCompletedThisRound = ref<number>(0);
+const firstTurnsCompleted = ref<number>(0);
+const showTurnSwitcher = ref<boolean>(false);
+const turnSwitcherTargetName = ref<string>("");
+let turnSwitcherResolver: (() => void) | null = null;
 const showInventory = ref(true);
 const showPlayer2Inventory = ref(false);
 const yourTurnWarningText = ref("YOUR TURN");
@@ -303,7 +308,36 @@ const quickMatchShopSeed = ref<string>("");
 const quickMatchWinnerLabel = ref<string>("YOU");
 const showMatchSummary = ref<boolean>(false);
 
+const currentAppMode = ref<'welcome' | 'mainMenu' | 'rogueMenu' | 'campaignMenu' | 'quickMatchMenu' | 'quickMatch' | 'campaign' | 'worldEditor' | 'levelEditor' | 'rogue'>('welcome');
+const isQuickMatch = computed(() => currentAppMode.value === 'quickMatch');
+const isQuickMatch1v1 = computed(() => isQuickMatch.value && quickMatchConfig.value?.vs === '1v1');
+const roundStartingPlayer = computed<1 | 2>(() => (quickMatchRound.value % 2 === 1 ? 1 : 2));
+
+function requestTurnSwitch(targetName: string): Promise<void> {
+  showInventory.value = false;
+  showPlayer2Inventory.value = false;
+  selectedPiece.value = null;
+  pieceToPlace.value = null;
+  isPlacing.value = false;
+  boardRef.value?.clearHighlights();
+  turnSwitcherTargetName.value = targetName;
+  showTurnSwitcher.value = true;
+  return new Promise<void>((resolve) => {
+    turnSwitcherResolver = resolve;
+  });
+}
+
+function confirmTurnSwitch() {
+  showTurnSwitcher.value = false;
+  if (turnSwitcherResolver) {
+    const resolve = turnSwitcherResolver;
+    turnSwitcherResolver = null;
+    resolve();
+  }
+}
+
 function toggleInventory() {
+  if (isQuickMatch1v1.value && (activeTurnPlayer.value !== 1 || showTurnSwitcher.value)) return;
   showInventory.value = !showInventory.value;
   if (showInventory.value) {
     showPlayer2Inventory.value = false;
@@ -311,15 +345,12 @@ function toggleInventory() {
 }
 
 function togglePlayer2Inventory() {
+  if (isQuickMatch1v1.value && (activeTurnPlayer.value !== 2 || showTurnSwitcher.value)) return;
   showPlayer2Inventory.value = !showPlayer2Inventory.value;
   if (showPlayer2Inventory.value) {
     showInventory.value = false;
   }
 }
-
-const currentAppMode = ref<'welcome' | 'mainMenu' | 'rogueMenu' | 'campaignMenu' | 'quickMatchMenu' | 'quickMatch' | 'campaign' | 'worldEditor' | 'levelEditor' | 'rogue'>('welcome');
-const isQuickMatch = computed(() => currentAppMode.value === 'quickMatch');
-const isQuickMatch1v1 = computed(() => isQuickMatch.value && quickMatchConfig.value?.vs === '1v1');
 const isLastQuickMatchRound = computed(() => {
   if (!quickMatchConfig.value) return true;
   if (quickMatchRound.value >= quickMatchConfig.value.rounds) return true;
@@ -630,6 +661,10 @@ function openMainMenu() {
   showDuplicator.value = false;
   showWorkbench.value = false;
   showPlayer2Inventory.value = false;
+  showTurnSwitcher.value = false;
+  turnSwitcherResolver = null;
+  shopsCompletedThisRound.value = 0;
+  firstTurnsCompleted.value = 0;
   roundHasStarted.value = false;
   hasWonRound.value = false;
   isFirstTurn.value = true;
@@ -728,6 +763,10 @@ function startQuickMatchShopPhase() {
   showAltar.value = false;
   showDuplicator.value = false;
   showWorkbench.value = false;
+  showTurnSwitcher.value = false;
+  turnSwitcherResolver = null;
+  shopsCompletedThisRound.value = 0;
+  firstTurnsCompleted.value = 0;
   roundHasStarted.value = false;
   hasWonRound.value = false;
   isFirstTurn.value = true;
@@ -741,15 +780,16 @@ function startQuickMatchShopPhase() {
   selectedPiece.value = null;
   pieceToPlace.value = null;
 
-  activeTurnPlayer.value = 1;
-  player.value = player1.value;
-  Piece.currentTurnVisualTeam = 'player';
+  const starter: 1 | 2 = config.vs === '1v1' ? roundStartingPlayer.value : 1;
+  activeTurnPlayer.value = starter;
+  player.value = (starter === 2 && player2.value) ? player2.value : player1.value;
+  Piece.currentTurnVisualTeam = starter === 2 ? 'enemy' : 'player';
   player.value.canPlace = false;
 
   currentAppMode.value = 'quickMatch';
   gameStarted.value = true;
-  showInventory.value = true;
-  showPlayer2Inventory.value = false;
+  showInventory.value = starter === 1;
+  showPlayer2Inventory.value = starter === 2;
 
   const { blueprints, items } = generateShopStock(false);
   const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
@@ -766,7 +806,8 @@ function startQuickMatchShopPhase() {
   shopDisabled.value = false;
 
   if (config.vs === '1v1') {
-    yourTurnWarningText.value = `${config.player1Name.toUpperCase()}'S TURN`;
+    const starterName = starter === 1 ? config.player1Name : config.player2Name;
+    yourTurnWarningText.value = `${starterName.toUpperCase()}'S TURN`;
     yourTurnWarning.value = true;
     setTimeout(() => yourTurnWarning.value = false, 500);
   } else {
@@ -779,9 +820,11 @@ async function startQuickMatchBattle() {
   if (!config) return;
 
   Random.setSeed(`${quickMatchShopSeed.value}-R${quickMatchRound.value}`);
-  activeTurnPlayer.value = 1;
-  player.value = player1.value;
-  Piece.currentTurnVisualTeam = 'player';
+  const starter: 1 | 2 = config.vs === '1v1' ? roundStartingPlayer.value : 1;
+  activeTurnPlayer.value = starter;
+  player.value = (starter === 2 && player2.value) ? player2.value : player1.value;
+  Piece.currentTurnVisualTeam = config.vs === '1v1' ? (starter === 2 ? 'enemy' : 'player') : null;
+  firstTurnsCompleted.value = 0;
 
   for (const bp of player1.value.programs) bp.isPlaced = false;
   for (const admin of player1.value.admins) admin.disabled = false;
@@ -826,15 +869,15 @@ async function startQuickMatchBattle() {
     rawLevel.pieces = rawLevel.pieces.map((p: any) => {
       const sp = new Spawn(p.headPosition, p.team);
       sp.tiles = [p.headPosition];
-      sp.visualTeam = p.team;
       return sp;
     });
 
-    showInventory.value = true;
-    showPlayer2Inventory.value = false;
+    showInventory.value = starter === 1;
+    showPlayer2Inventory.value = starter === 2;
     await selectLevel(rawLevel, chosenCompany, 0, 0);
 
-    yourTurnWarningText.value = `${config.player1Name.toUpperCase()}'S TURN`;
+    const starterName = starter === 1 ? config.player1Name : config.player2Name;
+    yourTurnWarningText.value = `${starterName.toUpperCase()}'S TURN`;
     yourTurnWarning.value = true;
     setTimeout(() => yourTurnWarning.value = false, 500);
   }
@@ -847,10 +890,8 @@ function handleQuickMatchNextRound() {
   showMatchSummary.value = false;
 
   for (const bp of player1.value.programs) bp.isPlaced = false;
-  player1.value.money += config.money;
   if (player2.value) {
     for (const bp of player2.value.programs) bp.isPlaced = false;
-    player2.value.money += config.money;
   }
 
   startQuickMatchShopPhase();
@@ -2097,37 +2138,58 @@ const openShop = (node?: any) => {
   shopDisabled.value = false;
   saveGameState();
 }
-const closeShop = () => {
+const closeShop = async () => {
   if (isQuickMatch.value && !shopDisabled.value && canProceedFromShop.value) {
-    if (isQuickMatch1v1.value && activeTurnPlayer.value === 1 && player2.value) {
-      activeTurnPlayer.value = 2;
-      player.value = player2.value;
-      Piece.currentTurnVisualTeam = 'enemy';
-      player.value.canPlace = false;
-      shopTarget.value = null;
+    if (isQuickMatch1v1.value && player2.value && quickMatchConfig.value) {
+      if (shopsCompletedThisRound.value === 0) {
+        shopsCompletedThisRound.value = 1;
+        const nextShopper: 1 | 2 = activeTurnPlayer.value === 1 ? 2 : 1;
+        const nextName = nextShopper === 1 ? quickMatchConfig.value.player1Name : quickMatchConfig.value.player2Name;
+        showShop.value = false;
+        shopTarget.value = null;
 
-      Random.setSeed(quickMatchShopSeed.value);
-      const { blueprints, items } = generateShopStock(false);
-      const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
-      currentShop.value = {
-        shopBlueprints: blueprints,
-        shopItems: items,
-        rerollCost: initialRerollCost,
-        prevFib: 0,
-        currentFib: 1,
-        hasStolenFromThisShop: false
-      };
-      showInventory.value = false;
-      showPlayer2Inventory.value = true;
-      yourTurnWarningText.value = `${(quickMatchConfig.value?.player2Name || 'Player 2').toUpperCase()}'S TURN`;
-      yourTurnWarning.value = true;
-      setTimeout(() => yourTurnWarning.value = false, 500);
-      return;
+        await requestTurnSwitch(nextName);
+        if (currentAppMode.value !== 'quickMatch') return;
+
+        activeTurnPlayer.value = nextShopper;
+        player.value = nextShopper === 1 ? player1.value : player2.value;
+        Piece.currentTurnVisualTeam = nextShopper === 1 ? 'player' : 'enemy';
+        player.value.canPlace = false;
+
+        Random.setSeed(quickMatchShopSeed.value);
+        const { blueprints, items } = generateShopStock(false);
+        const initialRerollCost = player.value.hasAdmin('Wheel of Dharma') ? 0 : (player.value.hasAdmin('Slots') ? 3 : 5);
+        currentShop.value = {
+          shopBlueprints: blueprints,
+          shopItems: items,
+          rerollCost: initialRerollCost,
+          prevFib: 0,
+          currentFib: 1,
+          hasStolenFromThisShop: false
+        };
+        showShop.value = true;
+        canProceedFromShop.value = true;
+        showInventory.value = nextShopper === 1;
+        showPlayer2Inventory.value = nextShopper === 2;
+        yourTurnWarningText.value = `${nextName.toUpperCase()}'S TURN`;
+        yourTurnWarning.value = true;
+        setTimeout(() => yourTurnWarning.value = false, 500);
+        return;
+      } else {
+        showShop.value = false;
+        canProceedFromShop.value = false;
+        const starter = roundStartingPlayer.value;
+        const starterName = starter === 1 ? quickMatchConfig.value.player1Name : quickMatchConfig.value.player2Name;
+        await requestTurnSwitch(starterName);
+        if (currentAppMode.value !== 'quickMatch') return;
+        await startQuickMatchBattle();
+        return;
+      }
     }
 
     showShop.value = false;
     canProceedFromShop.value = false;
-    startQuickMatchBattle();
+    await startQuickMatchBattle();
     return;
   }
 
@@ -3078,29 +3140,38 @@ const endTurn = async () => {
   };
 
   if (isQuickMatch1v1.value && player2.value) {
+    showInventory.value = false;
+    showPlayer2Inventory.value = false;
     checkForRoundEnd();
     if (!roundHasStarted.value) return;
 
-    const wasP1FirstTurn = isFirstTurn.value && activeTurnPlayer.value === 1;
-    const wasP2FirstTurn = isFirstTurn.value && activeTurnPlayer.value === 2;
-
-    if (wasP2FirstTurn) {
+    firstTurnsCompleted.value++;
+    const justFinishedBothFirstTurns = isFirstTurn.value && firstTurnsCompleted.value >= 2;
+    if (justFinishedBothFirstTurns) {
       isFirstTurn.value = false;
       isPlayer2FirstTurn.value = false;
     }
+
+    const nextTurnPlayer: 1 | 2 = activeTurnPlayer.value === 1 ? 2 : 1;
+    const nextName = nextTurnPlayer === 1
+      ? (quickMatchConfig.value?.player1Name || 'Player 1')
+      : (quickMatchConfig.value?.player2Name || 'Player 2');
+
+    await requestTurnSwitch(nextName);
+    if (!roundHasStarted.value) return;
 
     // Swap piece teams ('player' <-> 'enemy') while preserving visualTeam
     for (const piece of activePieces.value) {
       piece.swapTurnPerspective();
     }
 
-    activeTurnPlayer.value = activeTurnPlayer.value === 1 ? 2 : 1;
-    player.value = activeTurnPlayer.value === 1 ? player1.value : player2.value;
-    Piece.currentTurnVisualTeam = activeTurnPlayer.value === 1 ? 'player' : 'enemy';
+    activeTurnPlayer.value = nextTurnPlayer;
+    player.value = nextTurnPlayer === 1 ? player1.value : player2.value;
+    Piece.currentTurnVisualTeam = nextTurnPlayer === 1 ? 'player' : 'enemy';
 
     await handleApplyAdmins('onEnemyTurnEnd', '');
 
-    if (wasP2FirstTurn) {
+    if (justFinishedBothFirstTurns) {
       await handleApplyAdmins('onRoundStart', '');
       await runOpponentAdminsIn1v1('onRoundStart', '');
     }
@@ -3117,14 +3188,12 @@ const endTurn = async () => {
     }
 
     playerSpawns.value = newPlacementHighlights();
-    if (wasP1FirstTurn && isPlayer2FirstTurn.value) {
+    if (isFirstTurn.value) {
       isPlacing.value = true;
     }
 
-    if (showInventory.value || showPlayer2Inventory.value) {
-      showInventory.value = activeTurnPlayer.value === 1;
-      showPlayer2Inventory.value = activeTurnPlayer.value === 2;
-    }
+    showInventory.value = nextTurnPlayer === 1;
+    showPlayer2Inventory.value = nextTurnPlayer === 2;
 
     player.value.canPlace = true;
     player.value.canMove = true;
@@ -3137,10 +3206,7 @@ const endTurn = async () => {
     checkForRoundEnd();
     if (!roundHasStarted.value) return;
     hasFinishedTurn.value = false;
-    const activeName = activeTurnPlayer.value === 1
-      ? (quickMatchConfig.value?.player1Name || 'Player 1')
-      : (quickMatchConfig.value?.player2Name || 'Player 2');
-    yourTurnWarningText.value = `${activeName.toUpperCase()}'S TURN`;
+    yourTurnWarningText.value = `${nextName.toUpperCase()}'S TURN`;
     yourTurnWarning.value = true;
     setTimeout(() => yourTurnWarning.value = false, 500);
     return;
@@ -3289,7 +3355,7 @@ onMounted(() => {
 
 function onKeydown(e: KeyboardEvent) {
   // ignore typing in inputs
-  if (hasFinishedTurn.value || !roundHasStarted.value) return;
+  if (showTurnSwitcher.value || hasFinishedTurn.value || !roundHasStarted.value) return;
   const tag = (e.target as HTMLElement)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   e.preventDefault();
@@ -3305,7 +3371,12 @@ function onKeydown(e: KeyboardEvent) {
       //cycle thru activepieces
       break;
     case 'KeyI':
-      toggleInventory();
+      if (isQuickMatch1v1.value) {
+        if (activeTurnPlayer.value === 1) toggleInventory();
+        else togglePlayer2Inventory();
+      } else {
+        toggleInventory();
+      }
       break;
     //inside pieceview???
     case 'KeyA':
@@ -3484,7 +3555,7 @@ function cancelConfirm() {
         :player2="player2"
         :player2Name="quickMatchConfig?.player2Name"
         :showPlayer2Inventory="showPlayer2Inventory"
-        :isPlayer2Active="isQuickMatch1v1 && activeTurnPlayer === 2"
+        :isPlayer2Active="isQuickMatch1v1 && activeTurnPlayer === 2 && !showTurnSwitcher"
         :selectedPiece="selectedPiece"
         @closeDisabledBoard="closeDisabledBoard"
         @togglePlayer2Inventory="togglePlayer2Inventory"
@@ -3496,24 +3567,33 @@ function cancelConfirm() {
         @applyItem="handleApplyItem"
         @sellAdmin="sellAdmin"
         @reorderAdmins="handleReorderAdmins"
-      />
-      <div v-if="!displayEditor && roundHasStarted" class="player-helper">
-        <div class="player-helper-left">
-          <div v-if="roundHasStarted" class="turn-info">{{ activeTurnLabel }}</div>
-          <div v-if="isPlacing && pieceToPlace">
-            <p style="margin: 0">Loading:</p>
+        @toggleShop="toggleShop"
+      >
+        <div v-if="!displayEditor && roundHasStarted" class="player-helper">
+          <div class="player-helper-left">
+            <div v-if="roundHasStarted" class="turn-info">{{ activeTurnLabel }}</div>
+            <div v-if="isPlacing && pieceToPlace">
+              <p style="margin: 0">Loading:</p>
+            </div>
           </div>
-        </div>
-        <div class="player-helper-right">
-          <div v-if="isPlacing && pieceToPlace" class="info">
-            <BlueprintView :blueprint="pieceToPlace" :tileSize="60" :cssclass="'placing'" />
+          <div class="player-helper-right">
+            <div v-if="isPlacing && pieceToPlace" class="info">
+              <BlueprintView :blueprint="pieceToPlace" :tileSize="60" :cssclass="'placing'" />
+            </div>
           </div>
+          <button v-if="isPlacing && pieceToPlace" @click="pieceToPlace = null">Cancel</button>
         </div>
-        <button v-if="isPlacing && pieceToPlace" @click="pieceToPlace = null">Cancel</button>
-      </div>
+      </EnemyView>
     </div>
-    <div class="stage">
+    <div class="stage" :class="{ 'turn-switching': showTurnSwitcher }">
       <h1 class="yourTurnWarning" v-if="yourTurnWarning">{{ yourTurnWarningText }}</h1>
+
+      <div v-if="showTurnSwitcher" class="turn-switcher-overlay">
+        <div class="turn-switcher-modal">
+          <h2>Pass control to {{ turnSwitcherTargetName }}</h2>
+          <button class="turn-switcher-ok-btn" @click="confirmTurnSwitch">OK</button>
+        </div>
+      </div>
       
       <WorldEditor v-if="currentAppMode === 'worldEditor'" class="stage-panel active" />
 
@@ -3595,11 +3675,26 @@ function cancelConfirm() {
     <div v-if="gameStarted || debugMode" class="player-area">
       <!-- PlayerView + End Turn / Retry -->
       <PlayerView v-if="!displayEditor" ref="playerViewRef" :player="isQuickMatch1v1 ? player1 : player" :showInventory="showInventory" :selectedPiece="selectedPiece" :isCampaign="currentAppMode === 'campaign'" :hasPin="!!pinnedState && !isQuickMatch"
-        :playerName="isQuickMatch1v1 ? quickMatchConfig?.player1Name : undefined" :isPlayerActive="!isQuickMatch1v1 || activeTurnPlayer === 1"
+        :playerName="isQuickMatch1v1 ? quickMatchConfig?.player1Name : undefined" :isPlayerActive="!isQuickMatch1v1 || (activeTurnPlayer === 1 && !showTurnSwitcher)"
         @selectBlueprint="handleBlueprintSelect" @deselectPiece="deselectPiece"
         @highlightPlacements="highlightPlacements" @sellBlueprint="sellBlueprint" @sellItem="sellItem"
         @applyItem="handleApplyItem" @sellAdmin="sellAdmin" @reorderAdmins="handleReorderAdmins"
-        @startPlacementDrag="startPlacementDrag" @closeInventory="toggleInventory" @openInventory="toggleInventory" @requestLoadPin="requestLoadPin" @toggleShop="toggleShop"/>
+        @startPlacementDrag="startPlacementDrag" @closeInventory="toggleInventory" @openInventory="toggleInventory" @requestLoadPin="requestLoadPin" @toggleShop="toggleShop">
+        <div v-if="!displayEditor && roundHasStarted" class="player-helper">
+          <div class="player-helper-left">
+            <div v-if="roundHasStarted" class="turn-info">{{ activeTurnLabel }}</div>
+            <div v-if="isPlacing && pieceToPlace">
+              <p style="margin: 0">Loading:</p>
+            </div>
+          </div>
+          <div class="player-helper-right">
+            <div v-if="isPlacing && pieceToPlace" class="info">
+              <BlueprintView :blueprint="pieceToPlace" :tileSize="60" :cssclass="'placing'" />
+            </div>
+          </div>
+          <button v-if="isPlacing && pieceToPlace" @click="pieceToPlace = null">Cancel</button>
+        </div>
+      </PlayerView>
       <ControllerContainer v-if="selectedPiece" :selectedPiece="selectedPiece"
         :hasFinishedTurn="hasFinishedTurn" :canMove="player.canMove" :canAction="player.canAction" :canPlace="player.canPlace"
         :defaultPosition="{ x: 0, y: 0 }" @highlightMoves="boardRef.highlightMoves"
@@ -3711,6 +3806,51 @@ function cancelConfirm() {
 }
 .confirm-modal button:hover {
   background: #777;
+}
+.turn-switching :deep(.hidden-true) {
+  opacity: 0 !important;
+}
+.turn-switcher-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 99999;
+}
+.turn-switcher-modal {
+  background: #1a1a1a;
+  color: white;
+  padding: 2.5rem 3.5rem;
+  border: 2px solid #ccc;
+  border-radius: 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+}
+.turn-switcher-modal h2 {
+  margin: 0;
+  font-size: 1.8rem;
+}
+.turn-switcher-ok-btn {
+  padding: 0.6rem 2.5rem;
+  font-size: 1.2rem;
+  font-weight: bold;
+  cursor: pointer;
+  background: #2fc5eb;
+  color: #111;
+  border: 2px solid #2fc5eb;
+  border-radius: 8px;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.turn-switcher-ok-btn:hover {
+  background: #55d4f5;
+  transform: scale(1.05);
 }
 .player-helper {
   display: flex;

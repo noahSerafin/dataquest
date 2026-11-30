@@ -90,6 +90,7 @@ export abstract class Piece {
   static currentTurnVisualTeam: 'player' | 'enemy' | null = null;
   team: string //'player' or 'enemy'
   visualTeam: string //'player' or 'enemy' (persistent player1 vs player2/enemy color)
+  isPlayer2: boolean = false;
   rarity: number
   iconID: number
 
@@ -129,6 +130,7 @@ export abstract class Piece {
     this.visualTeam = Piece.currentTurnVisualTeam === 'enemy'
       ? (team === 'enemy' ? 'player' : 'enemy')
       : (team === 'enemy' ? 'enemy' : 'player')
+    this.isPlayer2 = Piece.currentTurnVisualTeam !== null && this.visualTeam === 'enemy'
     this.rarity = rarity
     this.removeCallback = removeCallback
     this.id = id ?? crypto.randomUUID()
@@ -471,6 +473,7 @@ export abstract class Piece {
     }
     copy.version = this.version;
     copy.visualTeam = this.visualTeam;
+    copy.isPlayer2 = this.isPlayer2;
 
     return copy;
   }
@@ -4412,6 +4415,7 @@ class Coat extends Piece {
       target.color = 'black';
     }
     target.visualTeam = target.visualTeam === 'enemy' ? 'player' : 'enemy';
+    target.isPlayer2 = Piece.currentTurnVisualTeam !== null && target.visualTeam === 'enemy';
     this.actions--
     this.removeCallback?.(this);
   }

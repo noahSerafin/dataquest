@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, nextTick } from "vue";
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Player } from "../Player";
 import type { Company, PieceBlueprint } from "../types";
 import { Item } from "../Items";
@@ -38,6 +38,7 @@ const emit = defineEmits<{
   (e: "applyItem", payload: { item: Item; id: string }): void;
   (e: "sellAdmin", id: string): void;
   (e: "reorderAdmins", admins: Admin[]): void;
+  (e: "toggleShop"): void;
 }>();
 
 const selectedItem = ref<Item | null>(null);
@@ -131,6 +132,54 @@ function getAdminCount() {
   );
 }
 
+const adminContainerRef = ref<HTMLElement | null>(null);
+const containerWidth = ref(0);
+let resizeObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  if (adminContainerRef.value) {
+    containerWidth.value = adminContainerRef.value.getBoundingClientRect().width;
+    resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        containerWidth.value = entry.contentRect.width;
+      }
+    });
+    resizeObserver.observe(adminContainerRef.value);
+  }
+});
+
+onUnmounted(() => {
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+  }
+});
+
+const adminLayout = computed(() => {
+  const count = props.player2?.admins.length ?? 0;
+  if (count === 0) {
+    return { size: 70, overlap: 0 };
+  }
+
+  const available =
+    containerWidth.value > 0 ? Math.max(0, containerWidth.value - 16) : 9999;
+  const idealS = (available - 5 * (count - 1)) / count;
+  const size = Math.max(30, Math.min(70, Math.floor(idealS)));
+
+  let overlap = 0;
+  if (size === 30 && count > 1) {
+    const minRequired = count * 30 + 5 * (count - 1);
+    if (minRequired > available) {
+      const excess = minRequired - available;
+      overlap = excess / (count - 1);
+    }
+  }
+
+  return {
+    size,
+    overlap,
+  };
+});
+
 const dragIndex = ref<number | null>(null);
 function onDragStart(index: number) {
   if (!props.isPlayer2Active) return;
@@ -184,177 +233,211 @@ function deselectAdmin() {
 </script>
 
 <template>
-  <div class="enemy-info" :class="{ 'p2-enemy-info': is1v1 && player2 }">
-    <!-- 1v1 Player 2 View -->
-    <template v-if="is1v1 && player2">
-      <div class="p2-bar">
-        <div class="p2-info">
-          <div class="p2-name">{{ player2Name || "Player 2" }}</div>
+  <!-- 1v1 Player 2 View (styled like PlayerView.vue) -->
+  <div v-if="is1v1 && player2" class="player p-4 border rounded-lg bg-gray-100 shadow-md w-64">
+    <div class="flex full-width">
+      <!-- Money & Info -->
+      <div class="player-info">
+        <div class="p1-name">{{ player2Name || "Player 2" }}</div>
+        <span
+          class="money-counter"
+          :class="{ 'is-triggering': isMoneyTriggering }"
+          style="text-align: left;"
+        >
+          <strong class="text-yellow">$:</strong> {{ player2.money }}
+        </span>
+        <div>
           <span
-            class="money-counter"
-            :class="{ 'is-triggering': isMoneyTriggering }"
+            v-for="n in Math.max(0, Math.floor(player2.lives || 0))"
+            :key="n"
           >
-            <strong class="text-yellow">$:</strong> {{ player2.money }}
+            {{ String.fromCodePoint(0x1fa77) }}
           </span>
-          <div class="p2-lives">
-            <span
-              v-for="n in Math.max(0, Math.floor(player2.lives || 0))"
-              :key="n"
-            >
-              {{ String.fromCodePoint(0x1fa77) }}
-            </span>
+        </div>
+      </div>
+
+      <div class="admin-middle-container" ref="adminContainerRef">
+        <div class="admin-header flex">
+          <span><strong>Admins:</strong> {{ getAdminCount() }}/{{ player2.adminSlots }}</span>
+        </div>
+        <ul class="admins">
+          <li
+            v-for="(item, index) in player2.admins"
+            :key="item.id"
+            :class="{ 'z-top': selectedAdmin === item }"
+            :draggable="!!isPlayer2Active"
+            @dragstart="onDragStart(index)"
+            @dragover.prevent
+            @drop="onDrop(index)"
+            :style="index > 0 && adminLayout.overlap > 0 ? { marginLeft: `-${adminLayout.overlap}px` } : {}"
+            class="p-1 border rounded mb-1 flex items-center"
+          >
+            <ItemView
+              :item="item"
+              type="admin"
+              cssclass="inventory"
+              :tileSize="adminLayout.size"
+              :canBuy="false"
+              :showController="selectedAdmin === item && !!isPlayer2Active"
+              :hideSpeechBubble="player2.difficulty === 0"
+              @sell="isPlayer2Active ? emit('sellAdmin', item.id) : undefined"
+              @select="selectAdmin"
+              @deselect="deselectAdmin"
+            />
+          </li>
+        </ul>
+      </div>
+
+      <div class="right-container">
+        <button
+          id="p2-inventory-btn"
+          class="inv-btn mt-2 px-2 py-1 bg-blue-500 text-white rounded"
+          :disabled="!isPlayer2Active"
+          @click="emit('togglePlayer2Inventory')"
+        >
+          {{ showPlayer2Inventory ? "Hide" : "Inventory" }}<span class="phone-hide"></span>
+        </button>
+        <div class="flex">
+          <div
+            v-if="isPlayer2Active && player2.hasAdmin('Convenience Store')"
+            class="pin-btn node startNode clickable visible"
+            @click="emit('toggleShop')"
+          >
+            <div class="pins">
+              <div class="pins-top"></div>
+              <div class="pins-bottom"></div>
+              <div class="pins-left"></div>
+              <div class="pins-right"></div>
+            </div>
+            <div class="node-inner">
+              <div class="node-inner-content">
+                <div
+                  class="icon"
+                  :style="{
+                    ...getSpriteStyle(266),
+                    width: '24px',
+                    height: '24px',
+                    display: 'inline-block',
+                    color: 'transparent',
+                  }"
+                >
+                  <template v-if="!getSpriteStyle(266).backgroundImage">🏪</template>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div class="p2-admins-container">
-          <div class="p2-admin-header">
-            <span><strong>Admins:</strong> {{ getAdminCount() }}/{{ player2.adminSlots }}</span>
-          </div>
-          <ul class="p2-admins">
+    <!-- Player 2 Inventory Popup -->
+    <Teleport to="#overlay-root">
+      <div
+        id="player2-inventory"
+        v-if="showPlayer2Inventory"
+        class="inventory mt-3 border-t pt-2"
+        :style="{ transform: `translate(${dragState.x}px, ${dragState.y}px)` }"
+      >
+        <div
+          class="inventory-head"
+          @mousedown="startDrag"
+          @touchstart="startDrag"
+          :style="{ cursor: isDragging ? 'grabbing' : 'grab' }"
+        >
+          <p>
+            <strong>{{ player2Name ? `${player2Name} — ` : "" }}Memory:</strong>
+            {{ memoryUsage }}
+          </p>
+          <button class="top-right" @click="emit('togglePlayer2Inventory')">
+            X
+          </button>
+        </div>
+        <slot />
+        <div class="inventory-body">
+          <h3 class="font-semibold">Programs</h3>
+          <div v-if="player2.programs.length === 0">No programs</div>
+          <ul class="inventory-relative">
+            <BlueprintView
+              v-for="pieceBlueprint in player2.programs"
+              :key="pieceBlueprint.id"
+              :blueprint="pieceBlueprint"
+              :tileSize="70"
+              cssclass="inventory"
+              :class="'placed-' + pieceBlueprint.isPlaced"
+              @select="openInventoryController"
+              @mousedown="startPlacementDrag(pieceBlueprint)"
+            />
+          </ul>
+          <h3 class="font-semibold mt-2">Items</h3>
+          <div v-if="player2.items.length === 0">No items</div>
+          <ul class="inventory-relative">
             <li
-              v-for="(item, index) in player2.admins"
+              v-for="item in player2.items"
               :key="item.id"
-              :class="{ 'z-top': selectedAdmin === item }"
-              :draggable="!!isPlayer2Active"
-              @dragstart="onDragStart(index)"
-              @dragover.prevent
-              @drop="onDrop(index)"
               class="p-1 border rounded mb-1 flex items-center"
+              :class="{ 'z-top': selectedItem === item }"
             >
               <ItemView
                 :item="item"
-                type="admin"
+                type="consumable"
                 cssclass="inventory"
-                :tileSize="52"
+                :tileSize="70"
                 :canBuy="false"
-                :showController="selectedAdmin === item"
-                :hideSpeechBubble="true"
-                @sell="isPlayer2Active ? emit('sellAdmin', item.id) : undefined"
-                @select="selectAdmin"
-                @deselect="deselectAdmin"
+                :showController="selectedItem === item && !!isPlayer2Active"
+                @sell="isPlayer2Active ? emit('sellItem', item.id) : undefined"
+                @use="onUseItem"
+                @select="selectItem"
+                @deselect="deselectItem"
               />
             </li>
           </ul>
         </div>
-
-        <div class="p2-right">
-          <button
-            class="inv-btn px-2 py-1 bg-blue-500 text-white rounded"
-            @click="emit('togglePlayer2Inventory')"
-          >
-            {{ showPlayer2Inventory ? "Hide" : "Inventory" }}
-          </button>
-        </div>
       </div>
+    </Teleport>
+  </div>
 
-      <!-- Player 2 Inventory Popup -->
-      <Teleport to="#overlay-root">
+  <!-- Standard Enemy / CPU Info -->
+  <div v-else class="enemy-info">
+    <button
+      v-if="boardDisabled"
+      class="preview-back-btn"
+      @click="emit('closeDisabledBoard')"
+    >
+      ← Back to Map
+    </button>
+    <div
+      v-if="(gameStarted || debugMode) && !boardDisabled"
+      class="enemy-left"
+    >
+      <span v-if="currentCompany" class="flex">
+        <div style="margin-right: 4px;">{{ currentCompany.abbr }}</div>
         <div
-          id="player2-inventory"
-          v-if="showPlayer2Inventory"
-          class="inventory mt-3 border-t pt-2"
-          :style="{ transform: `translate(${dragState.x}px, ${dragState.y}px)` }"
-        >
-          <div
-            class="inventory-head"
-            @mousedown="startDrag"
-            @touchstart="startDrag"
-            :style="{ cursor: isDragging ? 'grabbing' : 'grab' }"
-          >
-            <p>
-              <strong>{{ player2Name || "Player 2" }} — Memory:</strong>
-              {{ memoryUsage }}
-            </p>
-            <button class="top-right" @click="emit('togglePlayer2Inventory')">
-              X
-            </button>
-          </div>
-          <div class="inventory-body">
-            <h3 class="font-semibold">Programs</h3>
-            <div v-if="player2.programs.length === 0">No programs</div>
-            <ul class="inventory-relative">
-              <BlueprintView
-                v-for="pieceBlueprint in player2.programs"
-                :key="pieceBlueprint.id"
-                :blueprint="pieceBlueprint"
-                :tileSize="70"
-                cssclass="inventory"
-                :class="'placed-' + pieceBlueprint.isPlaced"
-                @select="openInventoryController"
-                @mousedown="startPlacementDrag(pieceBlueprint)"
-              />
-            </ul>
-            <h3 class="font-semibold mt-2">Items</h3>
-            <div v-if="player2.items.length === 0">No items</div>
-            <ul class="inventory-relative">
-              <li
-                v-for="item in player2.items"
-                :key="item.id"
-                class="p-1 border rounded mb-1 flex items-center"
-                :class="{ 'z-top': selectedItem === item }"
-              >
-                <ItemView
-                  :item="item"
-                  type="consumable"
-                  cssclass="inventory"
-                  :tileSize="70"
-                  :canBuy="false"
-                  :showController="selectedItem === item && !!isPlayer2Active"
-                  @sell="isPlayer2Active ? emit('sellItem', item.id) : undefined"
-                  @use="onUseItem"
-                  @select="selectItem"
-                  @deselect="deselectItem"
-                />
-              </li>
-            </ul>
-          </div>
+          v-if="currentCompany.iconID"
+          class="sprite-icon"
+          :style="getSpriteStyle(currentCompany.iconID)"
+        ></div>
+        <div v-else>
+          {{
+            currentCompany.unicode
+              ? String.fromCodePoint(
+                  parseInt(currentCompany.unicode.replace("U+", ""), 16),
+                  0xfe0f
+                )
+              : ""
+          }}
         </div>
-      </Teleport>
-    </template>
-
-    <!-- Standard Enemy / CPU Info -->
-    <template v-else>
-      <button
-        v-if="boardDisabled"
-        class="preview-back-btn"
-        @click="emit('closeDisabledBoard')"
-      >
-        ← Back to Map
-      </button>
-      <div
-        v-if="(gameStarted || debugMode) && !boardDisabled"
-        class="enemy-left"
-      >
-        <span v-if="currentCompany" class="flex">
-          <div style="margin-right: 4px;">{{ currentCompany.abbr }}</div>
-          <div
-            v-if="currentCompany.iconID"
-            class="sprite-icon"
-            :style="getSpriteStyle(currentCompany.iconID)"
-          ></div>
-          <div v-else>
-            {{
-              currentCompany.unicode
-                ? String.fromCodePoint(
-                    parseInt(currentCompany.unicode.replace("U+", ""), 16),
-                    0xfe0f
-                  )
-                : ""
-            }}
-          </div>
-        </span>
-        <p class="security">
-          <strong>Security: </strong>{{ player.difficulty
-          }}<span v-if="player.extraDifficulty > 0">
-            + {{ player.extraDifficulty }}</span
-          >
-        </p>
-        <p class="infamy"><strong>Infamy: </strong>{{ player.stake }}</p>
-      </div>
-      <div v-if="!boardDisabled" class="enemy-bosses">
-        <BossView v-if="bossAdmins.length > 0" :admins="bossAdmins" />
-      </div>
-    </template>
+      </span>
+      <p class="security">
+        <strong>Security: </strong>{{ player.difficulty
+        }}<span v-if="player.extraDifficulty > 0">
+          + {{ player.extraDifficulty }}</span
+        >
+      </p>
+      <p class="infamy"><strong>Infamy: </strong>{{ player.stake }}</p>
+    </div>
+    <div v-if="!boardDisabled" class="enemy-bosses">
+      <BossView v-if="bossAdmins.length > 0" :admins="bossAdmins" />
+    </div>
   </div>
 </template>
 
@@ -364,62 +447,112 @@ function deselectAdmin() {
   gap: 2rem;
 }
 
-.p2-enemy-info {
+.flex {
+  display: flex;
   width: 100%;
-  max-width: 720px;
 }
 
-.p2-bar {
+.player,
+.inventory {
   background-color: black;
-  border: 2px solid #ff4d4d;
-  border-radius: 0.75rem;
-  padding: 6px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
   width: 100%;
+  display: flex;
+  max-width: 1280px;
+  border: 2px solid #ccc;
+  border-radius: 0.75rem;
+  padding: 10px;
+  z-index: 50;
 }
 
-.p2-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 90px;
+.player {
+  position: relative;
+}
+
+.admin-header {
+  position: absolute;
+  top: 0.5rem;
+  margin-left: 0.5rem;
+}
+
+.admin-header span {
+  margin-right: 0.5rem;
+}
+
+.full-width {
+  align-items: center;
+}
+
+.player-info {
+  position: relative;
+  width: 15%;
   line-height: 1.2;
 }
 
-.p2-name {
+.p1-name {
   font-weight: bold;
-  color: #ff6666;
+  color: #2fc5eb;
   font-size: 0.95rem;
+  text-align: left;
 }
 
-.p2-admins-container {
-  flex: 1;
+.pin-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  margin-top: 4px;
+  z-index: 1;
+}
+
+.pin-btn .node-inner {
+  text-align: center;
+  height: 100%;
+  background: #141414;
+  color: white;
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex-direction: column;
-  align-items: flex-start;
+  user-select: none;
 }
 
-.p2-admin-header {
-  font-size: 0.85rem;
-  margin-bottom: 2px;
+.pin-btn .pins {
+  position: absolute;
+  z-index: -1;
+  width: 80%;
+  height: 80%;
 }
 
-.p2-admins {
-  display: flex;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-height: 52px;
-  align-items: center;
+.pin-btn .pins-left,
+.pin-btn .pins-right,
+.pin-btn .pins-top,
+.pin-btn .pins-bottom {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 4%;
+  border-top: 2px dotted white;
+  border-bottom: 2px dotted white;
+  border-right: 2px dotted white;
+  border-left: 2px dotted white;
 }
 
-.p2-right {
-  display: flex;
-  align-items: center;
+.pin-btn .pins-top {
+  left: 4%;
+  top: -9%;
+}
+
+.pin-btn .pins-bottom {
+  left: 10%;
+  top: 20%;
+}
+
+.pin-btn .pins-left {
+  left: -10%;
+}
+
+.pin-btn .pins-right {
+  left: 20%;
 }
 
 .preview-back-btn {
@@ -447,10 +580,6 @@ function deselectAdmin() {
   margin: 0;
 }
 
-.flex {
-  display: flex;
-}
-
 .sprite-icon {
   width: 24px;
   height: 24px;
@@ -458,13 +587,9 @@ function deselectAdmin() {
   background-size: cover;
 }
 
-.z-top {
-  position: relative;
-  z-index: 1000;
-}
-
 .inventory {
   text-align: left;
+  background: #222;
   color: #fff;
   padding: 1rem;
   margin: 0;
@@ -472,9 +597,6 @@ function deselectAdmin() {
   top: 0;
   height: 75%;
   width: 100%;
-  max-width: 1280px;
-  border: 2px solid #ff4d4d;
-  border-radius: 0.75rem;
   z-index: 99999;
   left: -2%;
   background: rgba(0, 0, 0, 0.85);
@@ -497,7 +619,7 @@ function deselectAdmin() {
 }
 
 .inventory-head {
-  background-color: #5c1f1f;
+  background-color: #4a4a4a;
   padding: 0.5rem;
   margin: -1rem -1rem 1rem -1rem;
   border-top-left-radius: 12px;
@@ -515,14 +637,50 @@ function deselectAdmin() {
   z-index: 2;
 }
 
+.admins,
 .inventory-relative {
   margin: 0;
-  padding: 0 12px;
+  padding: 0 12px 0 12px;
   position: relative;
+  display: flex;
+  gap: 5px;
+}
+
+.admins {
+  justify-content: flex-start;
+}
+
+.inventory-relative {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 1fr;
-  gap: 5px;
   width: 50%;
+}
+
+.right-container {
+  width: 15%;
+}
+
+.z-top {
+  position: relative;
+  z-index: 1000;
+}
+
+.admin-middle-container {
+  width: 80%;
+}
+
+.admins li {
+  transition: transform 0.2s ease, margin 0.2s ease, z-index 0.2s ease;
+  position: relative;
+}
+
+.admins li:hover {
+  z-index: 100 !important;
+}
+
+.inv-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .money-counter {
@@ -548,5 +706,23 @@ function deselectAdmin() {
 .money-counter.is-triggering {
   z-index: 9999 !important;
   animation: moneyTrigger 0.5s ease-in-out;
+}
+
+@media (max-width: 500px) {
+  .phone-hide {
+    display: none;
+  }
+  .inventory {
+    position: fixed;
+    left: 7.5vw;
+    top: 30vh;
+    width: 85vw;
+    height: 40vh;
+    bottom: unset;
+  }
+  .inv-btn {
+    padding: 1px;
+    font-size: 10px;
+  }
 }
 </style>

@@ -299,7 +299,7 @@
                 </ul>
             </div>
             <div class="right-container">
-                <button id="inventory-btn" class="inv-btn mt-2 px-2 py-1 bg-blue-500 text-white rounded" @click="$emit('openInventory')">{{showInventory ? 'Hide' : 'Inventory' }}<span class="phone-hide"></span></button>
+                <button id="inventory-btn" class="inv-btn mt-2 px-2 py-1 bg-blue-500 text-white rounded" :disabled="!isPlayerActive" @click="$emit('openInventory')">{{showInventory ? 'Hide' : 'Inventory' }}<span class="phone-hide"></span></button>
                 <div class="flex">
                     <div v-if="!isCampaign && hasPin" class="pin-btn node startNode clickable visible" @click="$emit('requestLoadPin')" title="Return to pinned save state">
                         <div class="pins">
@@ -316,7 +316,7 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="!isCampaign && player.hasAdmin('Convenience Store')" class="pin-btn node startNode clickable visible" @click="$emit('toggleShop')">
+                    <div v-if="!isCampaign && isPlayerActive && player.hasAdmin('Convenience Store')" class="pin-btn node startNode clickable visible" @click="$emit('toggleShop')">
                         <div class="pins">
                             <div class="pins-top"></div>
                             <div class="pins-bottom"></div>
@@ -344,6 +344,7 @@
             <p><strong>{{ playerName ? `${playerName} — ` : '' }}Memory:</strong> {{ memoryUsage }}</p>
             <button class="top-right" @click="$emit('closeInventory')">X</button>
         </div>
+        <slot />
         <div class="inventory-body">
             <h3 class="font-semibold">Programs</h3>
             <div v-if="props.player.programs.length === 0">No programs</div>
@@ -560,6 +561,10 @@
     }
     .admins li:hover {
         z-index: 100 !important;
+    }
+    .inv-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
     }
     .money-counter {
         display: inline-block;

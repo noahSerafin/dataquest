@@ -386,12 +386,23 @@ function getIconStyle(node: WorldNode, size: number = 24): Record<string, any> {
     return {};
 }
 
-const mapOffsetX = computed(() => {
+const mapBounds = computed(() => {
   let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
   const nodes = props.staticWorld.nodes;
   
   Object.values(nodes).forEach(node => {
+      let w = 42;
+      let h = 32;
+      if (node.type === 'boss') { w = 72; h = 72; }
+      else if (node.type === 'level') { w = 40; h = 70; }
+      else if (node.type === 'start') { w = 36; h = 36; }
       minX = Math.min(minX, node.position.x);
+      minY = Math.min(minY, node.position.y);
+      maxX = Math.max(maxX, node.position.x + w);
+      maxY = Math.max(maxY, node.position.y + h);
   });
   
   Object.values(nodes).forEach(node => {
@@ -405,13 +416,15 @@ const mapOffsetX = computed(() => {
         
         const x1 = c1x;
         const x2 = c2x;
+        const y1 = c1y;
+        const y2 = c2y;
         
         const settings = (node as any).pathOffsets && (node as any).pathOffsets[nextId] !== undefined ? (node as any).pathOffsets[nextId] : {};
         const isObj = typeof settings === 'object';
         const type = isObj ? (settings.type || 'HDVDH') : 'HDVDH';
         
         const dxRaw = x2 - x1;
-        const dyRaw = c2y - c1y;
+        const dyRaw = y2 - y1;
         const dsDefault = Math.min(Math.abs(dxRaw), Math.abs(dyRaw)) * 0.1;
         
         let ds1 = isObj && settings.ds1 !== undefined ? settings.ds1 : dsDefault;
@@ -425,6 +438,18 @@ const mapOffsetX = computed(() => {
           const xa = xb - sx1 * ds1;
           const xc = xb + sx2 * ds2;
           minX = Math.min(minX, x1, xa, xb, xc, x2);
+          maxX = Math.max(maxX, x1, xa, xb, xc, x2);
+
+          const offsetY1 = isObj ? (settings.y1 || 0) : 0;
+          const offsetY2 = isObj ? (settings.y2 || 0) : 0;
+          const y1Adj = y1 + offsetY1;
+          const y2Adj = y2 + offsetY2;
+          const dyTotal = y2Adj - y1Adj;
+          const sy = Math.sign(dyTotal) || 1;
+          const yc = y1Adj + sy * ds1;
+          const yd = y2Adj - sy * ds2;
+          minY = Math.min(minY, y1, y1Adj, yc, yd, y2Adj, y2);
+          maxY = Math.max(maxY, y1, y1Adj, yc, yd, y2Adj, y2);
         } else {
           const offsetX1 = isObj ? (settings.x1 || 0) : 0;
           const offsetX2 = isObj ? (settings.x2 || 0) : 0;
@@ -435,56 +460,8 @@ const mapOffsetX = computed(() => {
           const xb = x1Adj + sx * ds1;
           const xc = x2Adj - sx * ds2;
           minX = Math.min(minX, x1Adj, xb, xc, x2Adj);
-        }
-      }
-    });
-  });
-  
-  return minX === Infinity ? 0 : 50 - minX;
-});
+          maxX = Math.max(maxX, x1Adj, xb, xc, x2Adj);
 
-const mapOffsetY = computed(() => {
-  let minY = Infinity;
-  const nodes = props.staticWorld.nodes;
-  
-  Object.values(nodes).forEach(node => {
-      minY = Math.min(minY, node.position.y);
-  });
-  
-  Object.values(nodes).forEach(node => {
-    node.next.forEach(nextId => {
-      const target = nodes[nextId];
-      if (target) {
-        const c1x = node.position.x + (node.type === 'level' ? 20 : 18);
-        const c1y = node.position.y + (node.type === 'level' ? 35 : 18);
-        const c2x = target.position.x + (target.type === 'level' ? 20 : 18);
-        const c2y = target.position.y + (target.type === 'level' ? 35 : 18);
-        
-        const y1 = c1y;
-        const y2 = c2y;
-        
-        const settings = (node as any).pathOffsets && (node as any).pathOffsets[nextId] !== undefined ? (node as any).pathOffsets[nextId] : {};
-        const isObj = typeof settings === 'object';
-        const type = isObj ? (settings.type || 'HDVDH') : 'HDVDH';
-        
-        const dxRaw = c2x - c1x;
-        const dyRaw = y2 - y1;
-        const dsDefault = Math.min(Math.abs(dxRaw), Math.abs(dyRaw)) * 0.1;
-        
-        let ds1 = isObj && settings.ds1 !== undefined ? settings.ds1 : dsDefault;
-        let ds2 = isObj && settings.ds2 !== undefined ? settings.ds2 : dsDefault;
-        
-        if (type === 'HDVDH') {
-          const offsetY1 = isObj ? (settings.y1 || 0) : 0;
-          const offsetY2 = isObj ? (settings.y2 || 0) : 0;
-          const y1Adj = y1 + offsetY1;
-          const y2Adj = y2 + offsetY2;
-          const dyTotal = y2Adj - y1Adj;
-          const sy = Math.sign(dyTotal) || 1;
-          const yc = y1Adj + sy * ds1;
-          const yd = y2Adj - sy * ds2;
-          minY = Math.min(minY, y1, y1Adj, yc, yd, y2Adj, y2);
-        } else {
           const offsetY = isObj ? (settings.y || 0) : (typeof settings === 'number' ? settings : 0);
           const yb = y1 + dyRaw / 2 + offsetY;
           const sy1 = Math.sign(yb - y1) || 1;
@@ -492,12 +469,27 @@ const mapOffsetY = computed(() => {
           const ya = yb - sy1 * ds1;
           const yd = yb + sy2 * ds2;
           minY = Math.min(minY, y1, ya, yb, yd, y2);
+          maxY = Math.max(maxY, y1, ya, yb, yd, y2);
         }
       }
     });
   });
   
-  return minY === Infinity ? 0 : 20 - minY;
+  return { minX, minY, maxX, maxY };
+});
+
+const STAGE_SIZE = 720;
+
+const mapOffsetX = computed(() => {
+  const { minX, maxX } = mapBounds.value;
+  if (minX === Infinity) return 0;
+  return Math.round((STAGE_SIZE - (minX + maxX)) / 2);
+});
+
+const mapOffsetY = computed(() => {
+  const { minY, maxY } = mapBounds.value;
+  if (minY === Infinity) return 0;
+  return Math.round((STAGE_SIZE - (minY + maxY)) / 2);
 });
 
 function getCenter(node: WorldNode) {

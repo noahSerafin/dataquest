@@ -748,12 +748,12 @@ class Nofun extends Admin {
             this.isTriggering = true;
             setTimeout(() => this.isTriggering = false, 500);
         }
-        /*
-        onRoundEnd() {
-            for (const admin of player.admins) {
-                //admin.disabled = false;
-            }
-        }*/
+        
+    }
+    onRoundEnd(player: Player) {
+        for (const admin of player.admins) {
+            admin.disabled = false;
+        }
     }
 }
 

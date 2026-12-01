@@ -608,7 +608,7 @@ export class Needle extends Admin {
     const playerPieces: PieceBlueprint[] = [];
     for (const bp of player.programs) {
       if (bp.name !== 'Spawn' && bp.isPlaced) {
-
+        playerPieces.push(bp)
       }
     }
     if (playerPieces.length === 1) {

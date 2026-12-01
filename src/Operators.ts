@@ -672,4 +672,4 @@ const Debugger: OS = {
     description: 'FOR TESTING'
 }
 
-export const allOSes = [Window95, Steam, Window, Apple, Penguin, Temple, Fortran, Cobol, Arch, GNU, Amiga, Beos, Explorer, Solaris, Satoshi, OpenClaw, Debugger];
+export const allOSes = [Window95, Steam, Window, Apple, Penguin, Temple, Fortran, Cobol, Arch, GNU, Amiga, Beos, OpenClaw, Explorer, Solaris, Satoshi,Debugger];

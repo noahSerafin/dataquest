@@ -2926,7 +2926,7 @@ const endRound = async (roundWon: boolean) => {
     });
   }
   bossAdmins.value.forEach(admin => {
-    if (admin.onRoundEnd) admin.onRoundEnd();
+    if (admin.onRoundEnd) admin.onRoundEnd(player.value);
   });
   graveyard.value = [];
   lastTurnPieces.value = [];

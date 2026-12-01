@@ -78,6 +78,7 @@ squid not using special 'line' type and is not a charge - test
 
 NICE TO HAVE - VISUAL IMPROVEMENTS
 lower chivalry, raise something else
+buff jackpot, add a multiplyer
 diversify starting programs in operators - window should have scissors
 finish newer items
 Worldmap view future maps/bosses?

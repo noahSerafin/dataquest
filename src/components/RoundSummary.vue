@@ -117,7 +117,7 @@
                     </div>
                 </TransitionGroup>
             </div>
-            <button class="btn-grey" :disabled="player.isSummaryProcessing" @click="collectAndProceed">Collect <span class="text-yellow bold">interest</span> and proceed</button>
+            <button class="btn-grey" :disabled="player.isSummaryProcessing" @click="collectAndProceed">Collect <span class="text-yellow bold">$</span> and proceed</button>
         </div>
         <div :id="props.nodeId ? `${props.nodeId}-summary` : 'round-summary'" class="if-lost" v-if="!hasWonRound && isCampaign">
             <h3>

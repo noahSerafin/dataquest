@@ -1478,7 +1478,7 @@ async function handleApplyAdmins(trigger: AdminTrigger, id: string, piece?: Piec
           await admin.apply({ id: id, activePieces: activePieces.value, piece })
         }
         if (admin.targetType === 'playerAndGame') {
-          await admin.apply({ id: id, activePieces: activePieces.value, player: player.value })
+          await admin.apply({ id: id, activePieces: activePieces.value, player: player.value, piece })
         }
         if (admin.targetType === 'piecesAndBoard') {
           await admin.apply({ activePieces: activePieces.value, board: level.value.tiles, piece })

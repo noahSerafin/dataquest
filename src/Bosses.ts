@@ -1191,13 +1191,12 @@ class Taxman extends Admin {
         super(Taxman.name, Taxman.description, Taxman.unicode, Taxman.color, 5, Taxman.rarity, 'playerAndGame', 'onReceiveDamage')
     }
 
-    async apply({ id: id, activePieces, player, piece }: { id: string, activePieces: Piece[], player: Player, piece: Piece }) {
-        if (!piece) return;
-        if (piece.team === 'enemy') return;
-        //const noOfFives = Math.floor(player.money / 5) //round down
-        const idx = activePieces.findIndex(p => p.id === id);
-        if (activePieces[idx].getStat('attack') > piece.defenceRemaining) {
-            player.money -= activePieces[idx].getStat('attack') - piece.defenceRemaining
+    async apply({ player, piece }: { id: string, activePieces: Piece[], player: Player, piece?: Piece }) {
+        if (!piece || piece.team === 'enemy') return;
+        if (piece.lastTilesLost > 0) {
+            player.money -= piece.lastTilesLost;
+            this.isTriggering = true;
+            setTimeout(() => this.isTriggering = false, 500);
         }
     }
 }

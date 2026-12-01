@@ -576,7 +576,7 @@ const Explorer: OS = {
     items: [new Pray, new Bed, new Pin],
     admins: [new OffRoader, new Compass, new AdminMap, new Crystal, new Convenience],
     lives: 1,
-    description: "Gets around the overworld with ease, but only 1 life. Start with some pocket money, and some useful items."
+    description: "Traverse the map with ease. 1 life. Start with extra money, and useful items."
 }
 
 const Solaris: OS = {

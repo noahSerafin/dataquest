@@ -59,6 +59,7 @@ sound effects
     list from piece special moves
 
 BUGS -
+-taxman has no effect
 -preview text in messaging system showing "<span etc..
 -fix no fun allowed boss
 format text in item descriptions
@@ -87,6 +88,7 @@ differentiate P/I/A top left better, shapes? move to bottom right?
 donkey, zebra, girraffe - special kick targets from rear tile?
 special specific sound FX
 branch to test more limited company programs while using the upgradeToVersion function
+player auotmator to give pieces commands to follow until stopped
 
 remove x(close)button on skip preview
 

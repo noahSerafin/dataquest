@@ -1108,6 +1108,31 @@ watch(currentNodeId, () => {
     border-color: yellow;
 }
 
+.node.clickable::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 6px;
+    background: rgba(47, 197, 235, 0.25);
+    box-shadow:
+        0 0 10px 3px rgba(47, 197, 235, 0.8),
+        0 0 22px 8px rgba(30, 144, 255, 0.55);
+    z-index: -1;
+    pointer-events: none;
+    animation: visitableNodePulse 2s ease-in-out infinite;
+}
+
+@keyframes visitableNodePulse {
+    0%, 100% {
+        opacity: 0.35;
+        transform: scale(0.93);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(0.95);
+    }
+}
+
 .preview-modal.ZEN .text-gold {
     color: #864800;
 }

@@ -86,6 +86,7 @@ export abstract class Piece {
   tiles: Coordinate[] // an array of (x, y) positions
   movesRemaining: number
   defenceRemaining: number
+  lastTilesLost: number = 0
   actions: number
   static currentTurnVisualTeam: 'player' | 'enemy' | null = null;
   team: string //'player' or 'enemy'
@@ -322,6 +323,7 @@ export abstract class Piece {
   }
 
   async takeDamage(damage: number, existingPopup?: any) {
+    this.lastTilesLost = 0;
     if (damage <= 0) {
       if (existingPopup) {
         existingPopup.text = "0";
@@ -347,6 +349,7 @@ export abstract class Piece {
     if (overflow === 0) return;
     // 4. Apply tile damage
     const removeCount = Math.min(overflow, this.tiles.length);
+    this.lastTilesLost = removeCount;
     if (removeCount) {
       this.isTakingDamage = true
       //alert cactus admin
@@ -495,6 +498,7 @@ export class Spawn extends Piece {
     this.canAttack = false;
   }
   async takeDamage(_damage: number, existingPopup?: any) {
+    this.lastTilesLost = 0;
     if (existingPopup) {
       this.releasePopup(existingPopup);
     }

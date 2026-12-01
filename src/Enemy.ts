@@ -50,10 +50,10 @@ function decideEnemyIntent(
     if (spaces) return { type: 'wander', space: Random.pick(spaces) };
   }
   const target = findWeakestPlayerInRange(enemy, playerPieces);//returning null even when there is a piece??!!!
-  console.log('finding ', enemy.name, ' intent...')
-  console.log('target: ', target)
+  //console.log('finding ', enemy.name, ' intent...')
+  //console.log('target: ', target)
   if (target && enemy.actions > 0 && !enemy.statuses.disarmed) {//target found
-    console.log('target found');
+    //console.log('target found');
     if ((enemy.targetType === 'pieceAndPlace' || enemy.targetType === 'placeAndPieces') && !enemy.hasFriendlySpecial) {
       if (target.place.x === target.piece.headPosition.x && target.place.y === target.piece.headPosition.y) {
         for (const tile of target.piece.tiles) {
@@ -137,11 +137,11 @@ function decideEnemyIntent(
         }
         return { type: 'special', target: inRange ? inRange : [] }
       }
-      console.log('no special moves');
+      //console.log('no special moves');
       //if target is not attackable, is there one that is?
     }
     if (enemy.canAttack && enemy.getStat('attack') > 0) {//no special to use, can we attack? //&&target.piece.getStat('defence') < enemy.getStat('attack')
-      console.log('attacking target');
+      //console.log('attacking target');
       return { type: 'attack', target: target.piece }
     }
   }
@@ -205,7 +205,7 @@ function decideEnemyIntent(
     for (const coord of nearestCoords) {
       const path = findShortestPath(enemy, enemy.headPosition, coord, tileSet, activePieces, enemy.targetType === 'trapPiece');
       if (path && path.length > 1) {
-        console.log('found a path to the player')
+        //console.log('found a path to the player')
         return { type: 'move', path: path };//move toward a target
       }
     }
@@ -286,7 +286,7 @@ function decideEnemyIntent(
     if (enemy.hasFriendlySpecial) {
       if (enemy.targetType === 'placeAndPieces') {//pawn
         const strongest = findStrongestInRange(enemy, activePieces)
-        console.log('strongest: ', strongest)
+        //console.log('strongest: ', strongest)
         if (strongest) return { type: 'special', target: { target: strongest.place, activePieces: activePieces } }
       }
       if (enemy.targetType === 'group') {
@@ -339,7 +339,7 @@ async function executeEnemyIntent(
 ) {
   if (enemy.isBusy) return;
   enemy.isBusy = true;
-  console.log('enemyPiece: ', enemy.name, ' executing: ', intent.type)
+  //console.log('enemyPiece: ', enemy.name, ' executing: ', intent.type)
   switch (intent.type) {
     case 'special':
       if (!enemy.statuses.hidden) {

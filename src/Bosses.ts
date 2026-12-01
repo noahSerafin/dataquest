@@ -1248,35 +1248,35 @@ class Autumn extends Admin {
 class Snoozefest extends Admin {
     static iconID = 408;
     static name = "Snoozefest";
-    static description = "Your programs are disarmed when they are loaded in";
+    static description = "Your programs are disarmed the first turn after they are loaded in";
     static unicode = "U+1F4A4";
     static color = "rgb(25, 25, 21)";
     static rarity = 2;
     constructor() {
-        super(Snoozefest.name, Snoozefest.description, Snoozefest.unicode, Snoozefest.color, 3, Snoozefest.rarity, 'gameState', 'onPlacement')
+        super(Snoozefest.name, Snoozefest.description, Snoozefest.unicode, Snoozefest.color, 3, Snoozefest.rarity, 'gameState', 'onTurnStart')
     }
     private candidates: Record<string, number> = {};
     async apply({ id: _id, activePieces }: { id: string, activePieces: Piece[] }) {
         for (const piece of activePieces) {
-            if (piece.team === 'player') {
-                this.candidates[piece.id] = (this.candidates[piece.id] || 0) + 1;
-                if (this.candidates[piece.id] < 2) {
-                    if (!piece.immunities.disarmed) {
-                        piece.statuses.disarmed = true;
-                    }
-                    //piece.actions--;
-                    this.isTriggering = true;
-                    setTimeout(() => this.isTriggering = false, 500);
-                }// else { 
-                // piece.statuses.disarmed = false;
-                //}
-            }
-        };
+                if (piece.team === 'player' && piece.name !== 'Spawn') {
+                    this.candidates[piece.id] = (this.candidates[piece.id] || 0) + 1;
+                    if (this.candidates[piece.id] < 2) {
+                        if (!piece.immunities.disarmed) {
+                            piece.statuses.disarmed = true;
+                        }
+                        //piece.actions--;
+                        this.isTriggering = true;
+                        setTimeout(() => this.isTriggering = false, 500);
+                    }// else { 
+                    // piece.statuses.disarmed = false;
+                    //}
+                }
+            };
+        }
+        onRoundEnd() {
+            this.candidates = {};
+        }
     }
-    onRoundEnd() {
-        this.candidates = {};
-    }
-}
 
 //U+1F9C8 Butter - Moves enemy programs randomly after they are attacked
 class Butter extends Admin {

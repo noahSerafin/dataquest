@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { FULLSCREEN_QUAD_VERTEX_SHADER } from '../shaders';
+import { iconsUrl } from '../helperFunctions';
+
+const emit = defineEmits<{
+  (e: 'ready'): void;
+}>();
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-let animationFrameId: number;
+let animationFrameId: number = 0;
+let readyFrameId: number = 0;
 let gl: WebGLRenderingContext | null = null;
 let programInfo: any = null;
 let bufferInfo: any = null;
@@ -11,14 +18,25 @@ let resizeCanvasHandler: (() => void) | null = null;
 let vertexShaderRef: WebGLShader | null = null;
 let fragmentShaderRef: WebGLShader | null = null;
 let textureImage: HTMLImageElement | null = null;
+let hasEmittedReady = false;
+
+function markReady() {
+  if (hasEmittedReady) return;
+  hasEmittedReady = true;
+  emit('ready');
+}
 
 onMounted(() => {
   const canvas = canvasRef.value;
-  if (!canvas) return;
+  if (!canvas) {
+    markReady();
+    return;
+  }
 
   gl = canvas.getContext('webgl');
   if (!gl) {
     console.error('WelcomeScreen: WebGL not supported');
+    markReady();
     return;
   }
   console.log('WelcomeScreen: WebGL Context initialized');
@@ -33,14 +51,6 @@ onMounted(() => {
   
   window.addEventListener('resize', resizeCanvasHandler);
   resizeCanvasHandler();
-
-  // Vertex shader
-  const vsSource = `
-    attribute vec4 aVertexPosition;
-    void main() {
-      gl_Position = aVertexPosition;
-    }
-  `;
 
   // Fragment shader
   const fsSource = `
@@ -111,15 +121,21 @@ onMounted(() => {
     }
   `;
 
-  const vertexShader = loadShader(gl, gl.VERTEX_SHADER, vsSource);
+  const vertexShader = loadShader(gl, gl.VERTEX_SHADER, FULLSCREEN_QUAD_VERTEX_SHADER);
   const fragmentShader = loadShader(gl, gl.FRAGMENT_SHADER, fsSource);
 
-  if (!vertexShader || !fragmentShader) return;
+  if (!vertexShader || !fragmentShader) {
+    markReady();
+    return;
+  }
   vertexShaderRef = vertexShader;
   fragmentShaderRef = fragmentShader;
 
   const shaderProgram = gl.createProgram();
-  if (!shaderProgram) return;
+  if (!shaderProgram) {
+    markReady();
+    return;
+  }
 
   gl.attachShader(shaderProgram, vertexShader);
   gl.attachShader(shaderProgram, fragmentShader);
@@ -127,6 +143,7 @@ onMounted(() => {
 
   if (!gl.getProgramParameter(shaderProgram, gl.LINK_STATUS)) {
     console.error('Unable to initialize the shader program: ' + gl.getProgramInfoLog(shaderProgram));
+    markReady();
     return;
   }
 
@@ -142,10 +159,7 @@ onMounted(() => {
     },
   };
 
-  // Load texture using Vite's BASE_URL to handle GitHub Pages subpaths correctly
-  textureInfo = loadTexture(gl, import.meta.env.BASE_URL + 'large-spritesheet.png');
-
-  // Create a buffer for the square's positions.
+  // Create a buffer for the square's positions before loading the texture
   const positionBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
 
@@ -166,15 +180,8 @@ onMounted(() => {
   let lastFrameTime = 0;
   const FRAME_INTERVAL = 1000 / 30; // Cap at ~30 FPS
 
-  const render = (now: number) => {
-    if (!gl || !programInfo) return;
-
-    animationFrameId = requestAnimationFrame(render);
-
-    if (document.hidden || now - lastFrameTime < FRAME_INTERVAL) {
-      return;
-    }
-    lastFrameTime = now;
+  const drawFrame = (now: number) => {
+    if (!gl || !programInfo || !bufferInfo) return;
 
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -195,7 +202,7 @@ onMounted(() => {
     // Wrap time every hour to preserve float precision
     gl.uniform1f(programInfo.uniformLocations.time, (now / 1000.0) % 3600.0);
     gl.uniform2f(programInfo.uniformLocations.resolution, canvas.width, canvas.height);
-    
+
     // Bind texture
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, textureInfo);
@@ -204,11 +211,55 @@ onMounted(() => {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
+  // Reuse the same resolved spritesheet URL as helperFunctions so the browser doesn't download it twice
+  textureInfo = loadTexture(
+    gl,
+    iconsUrl,
+    () => {
+      if (!gl || !programInfo || !bufferInfo) {
+        markReady();
+        return;
+      }
+      const now = performance.now();
+      drawFrame(now);
+      gl.finish();
+      lastFrameTime = now;
+      if (document.hidden) {
+        markReady();
+      } else {
+        readyFrameId = requestAnimationFrame(() => {
+          readyFrameId = 0;
+          markReady();
+        });
+      }
+    },
+    () => {
+      markReady();
+    }
+  );
+
+  const render = (now: number) => {
+    if (!gl || !programInfo) return;
+
+    animationFrameId = requestAnimationFrame(render);
+
+    if (document.hidden || now - lastFrameTime < FRAME_INTERVAL) {
+      return;
+    }
+    lastFrameTime = now;
+
+    drawFrame(now);
+  };
+
   animationFrameId = requestAnimationFrame(render);
 });
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(animationFrameId);
+  if (readyFrameId) {
+    cancelAnimationFrame(readyFrameId);
+    readyFrameId = 0;
+  }
   if (resizeCanvasHandler) {
     window.removeEventListener('resize', resizeCanvasHandler);
     resizeCanvasHandler = null;
@@ -247,7 +298,12 @@ function loadShader(gl: WebGLRenderingContext, type: number, source: string) {
   return shader;
 }
 
-function loadTexture(gl: WebGLRenderingContext, url: string) {
+function loadTexture(
+  gl: WebGLRenderingContext,
+  url: string,
+  onReady: () => void,
+  onError: () => void
+) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
 
@@ -283,10 +339,12 @@ function loadTexture(gl: WebGLRenderingContext, url: string) {
        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     }
+    onReady();
   };
   
   image.onerror = function(err) {
     console.error('WelcomeScreen: Failed to load texture at', url, err);
+    onError();
   };
   
   image.src = url;

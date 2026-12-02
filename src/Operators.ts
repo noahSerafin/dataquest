@@ -611,7 +611,7 @@ const Satoshi: OS = {
 
 const OpenClaw: OS = {//make so that programs can't be controlled once placed?
     iconID: 552,
-    name: 'OpenClaw',
+    name: 'Openclaw',
     unicode: 'U+1F980',
     prefix: 'o',
     money: 0,
@@ -672,4 +672,4 @@ const Debugger: OS = {
     description: 'FOR TESTING'
 }
 
-export const allOSes = [Window95, Steam, Window, Apple, Penguin, Temple, Fortran, Cobol, Arch, GNU, Amiga, Beos, Explorer, Solaris, Satoshi, OpenClaw, Debugger];
+export const allOSes = [Window95, Steam, Window, Apple, Penguin, Temple, Fortran, Cobol, Arch, GNU, Amiga, Beos, OpenClaw, Explorer, Solaris, Satoshi,Debugger];

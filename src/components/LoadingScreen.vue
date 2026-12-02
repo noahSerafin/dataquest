@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import type { WatchStopHandle } from "vue";
 import { preloadSound, spritesheetReadyPromise, spritesheetState } from "../helperFunctions";
+import { FULLSCREEN_QUAD_VERTEX_SHADER, BACKGROUND_VORONOI_FRAGMENT_SHADER } from "../shaders";
 
 import dieSoundUrl from "../../sfx/die.ogg";
 import dieAltSoundUrl from "../../sfx/dieAlt.ogg";
@@ -18,6 +20,15 @@ import musicUrl from "../../sfx/dataDriven_wip.mp3";
 import musicUrl2 from "../../sfx/dataDriveS4_wip.mp3";
 import musicUrl3 from "../../sfx/dataDrivenSparkle.mp3";
 import ambienceUrl from "../../sfx/ambience.mp3";
+
+const props = withDefaults(
+  defineProps<{
+    welcomeShaderReady?: boolean;
+  }>(),
+  {
+    welcomeShaderReady: true,
+  }
+);
 
 const emit = defineEmits<{
   (e: "loaded"): void;
@@ -37,12 +48,32 @@ const progressPercent = computed(() => {
 });
 
 let spinnerInterval: ReturnType<typeof setInterval> | null = null;
+const stopWatchers: WatchStopHandle[] = [];
 
 function withTimeout<T>(promise: Promise<T>, ms: number = 4000): Promise<T | void> {
   return Promise.race([
     promise,
     new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ]);
+}
+
+function waitForWelcomeShaderReady(): Promise<void> {
+  if (props.welcomeShaderReady) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const stop = watch(
+      () => props.welcomeShaderReady,
+      (ready) => {
+        if (ready) {
+          stop();
+          resolve();
+        }
+      },
+      { immediate: true }
+    );
+    stopWatchers.push(stop);
+  });
 }
 
 function warmupWebGLShaders(): Promise<void> {
@@ -57,58 +88,54 @@ function warmupWebGLShaders(): Promise<void> {
         return;
       }
 
-      const vsSource = `
-        attribute vec4 aVertexPosition;
-        void main() {
-          gl_Position = aVertexPosition;
-        }
-      `;
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      if (vs && fs) {
+        gl.shaderSource(vs, FULLSCREEN_QUAD_VERTEX_SHADER);
+        gl.compileShader(vs);
+        gl.shaderSource(fs, BACKGROUND_VORONOI_FRAGMENT_SHADER);
+        gl.compileShader(fs);
 
-      // WelcomeScreen rain shader & BackgroundShader voronoi shader check
-      const fsRain = `
-        precision highp float;
-        uniform vec2 iResolution;
-        uniform float iTime;
-        uniform sampler2D iChannel0;
-        void main() {
-          vec2 uv = gl_FragCoord.xy / max(iResolution, vec2(1.0));
-          gl_FragColor = texture2D(iChannel0, uv) * clamp(sin(iTime), 0.0, 1.0);
-        }
-      `;
+        const prog = gl.createProgram();
+        if (prog) {
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
 
-      const fsVoronoi = `
-        precision highp float;
-        uniform float uProgress;
-        uniform vec2 iResolution;
-        uniform vec3 uEdgeColor;
-        uniform vec3 uTileColor;
-        uniform float iTime;
-        void main() {
-          vec2 uv = (gl_FragCoord.xy / max(iResolution, vec2(1.0)) - 0.5) * 2.0;
-          vec3 col = mix(uTileColor, uEdgeColor, clamp(length(uv) + uProgress * 0.01 + iTime * 0.0, 0.0, 1.0));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `;
+          if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            const positionBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+            gl.bufferData(
+              gl.ARRAY_BUFFER,
+              new Float32Array([-1.0, 1.0, 1.0, 1.0, -1.0, -1.0, 1.0, -1.0]),
+              gl.STATIC_DRAW
+            );
 
-      for (const fsSource of [fsRain, fsVoronoi]) {
-        const vs = gl.createShader(gl.VERTEX_SHADER);
-        const fs = gl.createShader(gl.FRAGMENT_SHADER);
-        if (vs && fs) {
-          gl.shaderSource(vs, vsSource);
-          gl.compileShader(vs);
-          gl.shaderSource(fs, fsSource);
-          gl.compileShader(fs);
-          const prog = gl.createProgram();
-          if (prog) {
-            gl.attachShader(prog, vs);
-            gl.attachShader(prog, fs);
-            gl.linkProgram(prog);
-            gl.deleteProgram(prog);
+            const posLoc = gl.getAttribLocation(prog, "aVertexPosition");
+            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+            gl.enableVertexAttribArray(posLoc);
+
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            gl.useProgram(prog);
+            gl.uniform1f(gl.getUniformLocation(prog, "uProgress"), 0.0);
+            gl.uniform1f(gl.getUniformLocation(prog, "iTime"), 0.0);
+            gl.uniform2f(gl.getUniformLocation(prog, "iResolution"), canvas.width, canvas.height);
+            gl.uniform3fv(gl.getUniformLocation(prog, "uEdgeColor"), [0.6, 0.78, 0.33]);
+            gl.uniform3fv(gl.getUniformLocation(prog, "uTileColor"), [0.07, 0.12, 0.06]);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            gl.finish();
+
+            if (positionBuffer) gl.deleteBuffer(positionBuffer);
           }
-          gl.deleteShader(vs);
-          gl.deleteShader(fs);
+
+          gl.deleteProgram(prog);
         }
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
       }
+
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     } catch (e) {
       console.warn("Shader warmup skipped:", e);
     }
@@ -165,13 +192,13 @@ onMounted(async () => {
     { label: "sfx/dataDrivenSparkle.mp3", url: musicUrl3 },
   ];
 
-  // Total steps: 1 (shaders) + 1 (large-spritesheet.png) + sfxTasks + streamTasks
-  totalSteps.value = 2 + sfxTasks.length + streamTasks.length;
+  // Total steps: 1 (game shaders) + 1 (large-spritesheet.png) + 1 (menu background shader) + sfxTasks + streamTasks
+  totalSteps.value = 3 + sfxTasks.length + streamTasks.length;
   completedSteps.value = 0;
 
-  // Step 1: Compile & link WebGL shaders
+  // Step 1: Compile & warm up in-game WebGL shader (BackgroundShader)
   currentTaskLabel.value = "shaders (webgl)";
-  await withTimeout(warmupWebGLShaders(), 1500);
+  await withTimeout(warmupWebGLShaders(), 2000);
   await new Promise((r) => setTimeout(r, 80));
   completedSteps.value++;
 
@@ -183,14 +210,20 @@ onMounted(async () => {
   await new Promise((r) => setTimeout(r, 80));
   completedSteps.value++;
 
-  // Step 3: Preload SFX audio buffers
+  // Step 3: Wait for menu background shader (WelcomeScreen) to compile, upload texture & render first frame
+  currentTaskLabel.value = "menu background shader";
+  await withTimeout(waitForWelcomeShaderReady(), 6000);
+  await new Promise((r) => setTimeout(r, 80));
+  completedSteps.value++;
+
+  // Step 4: Preload SFX audio buffers
   for (const sfx of sfxTasks) {
     currentTaskLabel.value = sfx.label;
     await withTimeout(preloadSound(sfx.url), 2500);
     completedSteps.value++;
   }
 
-  // Step 4: Preload music & ambience streams
+  // Step 5: Preload music & ambience streams
   for (const track of streamTasks) {
     currentTaskLabel.value = track.label;
     await withTimeout(preloadAudioStream(track.url), 2500);
@@ -206,6 +239,9 @@ onBeforeUnmount(() => {
   if (spinnerInterval) {
     clearInterval(spinnerInterval);
     spinnerInterval = null;
+  }
+  while (stopWatchers.length > 0) {
+    stopWatchers.pop()?.();
   }
 });
 </script>

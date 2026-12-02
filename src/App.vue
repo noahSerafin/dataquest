@@ -3404,6 +3404,7 @@ function onKeydown(e: KeyboardEvent) {
 
 const debugMode = ref<boolean>(false);
 const isLoading = ref<boolean>(true);
+const welcomeShaderReady = ref<boolean>(false);
 function toggleDebug() {
   debugMode.value = !debugMode.value;
 }
@@ -3462,7 +3463,7 @@ function cancelConfirm() {
 </script>
 
 <template>
-  <LoadingScreen v-if="isLoading" @loaded="isLoading = false" />
+  <LoadingScreen v-if="isLoading" :welcomeShaderReady="welcomeShaderReady" @loaded="isLoading = false" />
 
   <DebugMenu
     v-if="!isLoading"
@@ -3497,7 +3498,10 @@ function cancelConfirm() {
     @toggleMobileMenu="isMobileMenuOpen = !isMobileMenuOpen"
   />
 
-  <WelcomeScreen v-if="['welcome', 'mainMenu', 'rogueMenu', 'campaignMenu', 'quickMatchMenu'].includes(currentAppMode)">
+  <WelcomeScreen
+    v-if="['welcome', 'mainMenu', 'rogueMenu', 'campaignMenu', 'quickMatchMenu'].includes(currentAppMode)"
+    @ready="welcomeShaderReady = true"
+  >
     <div v-if="currentAppMode === 'welcome'" class="welcome-ui">
       <button class="play-btn" @click="currentAppMode = 'mainMenu'">PLAY</button>
     </div>

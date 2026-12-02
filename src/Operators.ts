@@ -611,7 +611,7 @@ const Satoshi: OS = {
 
 const OpenClaw: OS = {//make so that programs can't be controlled once placed?
     iconID: 552,
-    name: 'OpenClaw',
+    name: 'Openclaw',
     unicode: 'U+1F980',
     prefix: 'o',
     money: 0,

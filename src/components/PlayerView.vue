@@ -622,6 +622,7 @@
         z-index: 2;
     }
     .admins, .inventory-relative {
+        top: 0.5rem;
         margin: 0;
         padding: 0 12px 0 12px;
         position: relative;

@@ -2726,7 +2726,11 @@ const damagePieceAt = async (coord: Coordinate) => {
   const baseDamage = attackerPiece.getStat('attack');
   const baseMult = attackerPiece.damageMult;
   const attackPopup = damageReceiver.addPopup({ text: `${baseDamage}${baseMult > 1 ? ` x${baseMult.toFixed(1)}` : ''}`, type: 'attack', isFixed: true });
-  // Initial pause so the user can see the starting attack value
+  // Initial pause so the user can see the starting damage mult before admins or total damage apply
+  if (baseMult > 1) {
+    damageReceiver.popups = [...damageReceiver.popups];
+    await new Promise(resolve => setTimeout(resolve, 350));
+  }
 
   let lastSeenMult = baseMult;
   await handleApplyAdmins('onDealDamage', attackerPiece.id, damageReceiver, async () => {

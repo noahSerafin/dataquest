@@ -164,11 +164,12 @@ export abstract class Piece {
         this.popups = this.popups.filter((p) => p.id !== id);
       }, 1500);
     }
-    return newPopup;
+    return this.popups[this.popups.length - 1];
   }
 
   releasePopup(popup: any) {
     popup.isFixed = false;
+    this.popups = [...this.popups];
     setTimeout(() => {
       this.popups = this.popups.filter((p) => p.id !== popup.id);
     }, 1500);
@@ -4418,7 +4419,6 @@ class Coat extends Piece {
       target.team = 'player';
     } else if (target.team === 'player') {
       target.team = 'enemy';
-      target.color = 'black';
     }
     target.visualTeam = target.visualTeam === 'enemy' ? 'player' : 'enemy';
     target.isPlayer2 = Piece.currentTurnVisualTeam !== null && target.visualTeam === 'enemy';

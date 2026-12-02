@@ -1076,6 +1076,7 @@ class Blackmail extends Admin {
             const randPiece = Random.pick(playerPieces);
             const idx = activePieces.findIndex(p => p.id === randPiece.id);
             activePieces[idx].team = 'enemy';
+            activePieces[idx].visualTeam = 'enemy';
             this.isTriggering = true;
             setTimeout(() => this.isTriggering = false, 500);
             this.count--;

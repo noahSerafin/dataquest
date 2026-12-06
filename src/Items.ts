@@ -221,7 +221,7 @@ class Pie extends Item<PieceBlueprint> {
     }
 }
 
-class Pepper extends Item<PieceBlueprint> {
+export class Pepper extends Item<PieceBlueprint> {
     static iconID = 169;
     static name = "Pepper";
     static description = "Increases a held program's range by 1";

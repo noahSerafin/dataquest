@@ -2031,7 +2031,7 @@ class Bipolar extends Admin {
 export class Taoism extends Admin {
   static iconID = 381;
   static name = "Taoism";
-  static description = "Each round after the first turn, when the number of enemy programs equals the number of your programs, temporary +1 to all your loaded programs' stats.";
+  static description = "Each round after the first turn, when the number of enemy programs equals the number of your programs, all your programs gain the zen status";
   static unicode = "U+262F";
   static color = "rgba(92, 92, 92, 1)ff";
   static rarity = 4;
@@ -2657,7 +2657,7 @@ class Piggy extends Admin {
 class Bowling extends Admin {
   static iconID = 281;
   static name = "Strike";
-  static description = "Destroyed programs deal 1 damage to each enemy tile adjacent to it's head position";
+  static description = "Destroyed programs deal 1 damage to each enemy tile adjacent to it's head position";//destroy programs next to it?
   static unicode = "U+1F3B3"; // damage adjacent tiles
   static color = "rgb(247, 222, 162)";
   static rarity = 2;//3?
@@ -3053,7 +3053,7 @@ class Cards extends Admin {
     const rangeMod = player.items.filter(i => i.name === 'Zing').length + player.items.filter(i => i.name === 'Pepper').length + (2 * player.items.filter(i => i.name === 'Carrot').length);
     const attackMod = player.items.filter(i => i.name === 'Zing').length + player.items.filter(i => i.name === 'Roids').length + player.items.filter(i => i.name === 'Mushroom').length + (2 * player.items.filter(i => i.name === 'Meat').length);
     const defenceMod = player.items.filter(i => i.name === 'Formula').length + player.items.filter(i => i.name === 'Iron').length + (2 * player.items.filter(i => i.name === 'Garlic').length) + (3 * player.items.filter(i => i.name === 'Ginger').length);
-    const blessingBonus = player.items.filter(i => i.name === 'Blessing').length;
+    const blessingBonus = player.items.filter(i => i.name === 'Blessing').length + player.items.filter(i => i.name === 'Supplements').length;
     const burnImmunity = player.items.some(i => i.name === 'Extinguisher');
     const freezeImmunity = player.items.some(i => i.name === 'Gloves');
     const slowImmunity = player.items.some(i => i.name === 'Plunger');
@@ -3063,10 +3063,12 @@ class Cards extends Admin {
     const charmImmunity = player.items.some(i => i.name === 'Blackheart');
     const confuseImmunity = player.items.some(i => i.name === 'Locked In');
     const exposeImmunity = player.items.some(i => i.name === 'Disguise');
+    const allImmunity = player.items.some(i => i.name === 'Shooting Star');
 
-    if (maxSizeMod > 0 || movesMod > 0 || rangeMod > 0 || attackMod > 0 || defenceMod > 0 || blessingBonus > 0) {
+    if (maxSizeMod > 0 || movesMod > 0 || rangeMod > 0 || attackMod > 0 || defenceMod > 0 || blessingBonus > 0 || burnImmunity || freezeImmunity || slowImmunity || diseaseImmunity || poisonImmunity || blindImmunity || charmImmunity || confuseImmunity || exposeImmunity || allImmunity) {
       this.isTriggering = true;
       setTimeout(() => this.isTriggering = false, 500);
+
       //[Mushroom, Meat, Iron, Garlic, Ginger, Blueberry, Melon, Pie, Pepper, Carrot, Juice, Teapot, Coffee, Blessing, Roids, Formula]
       activePieces[idx].addModifier({
         maxSize: maxSizeMod + blessingBonus,
@@ -3076,41 +3078,55 @@ class Cards extends Admin {
         defence: defenceMod + blessingBonus
       });
 
-      if (burnImmunity) {
+      if (allImmunity) {
         activePieces[idx].immunities.burning = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (freezeImmunity) {
         activePieces[idx].immunities.frozen = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (slowImmunity) {
         activePieces[idx].immunities.slowed = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (diseaseImmunity) {
         activePieces[idx].immunities.diseased = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (poisonImmunity) {
         activePieces[idx].immunities.poisoned = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (blindImmunity) {
         activePieces[idx].immunities.blinded = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (charmImmunity) {
         activePieces[idx].immunities.charmed = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (confuseImmunity) {
         activePieces[idx].immunities.confused = true;
-        activePieces[idx].version += 0.1;
-      }
-      if (exposeImmunity) {
         activePieces[idx].immunities.exposed = true;
-        activePieces[idx].version += 0.1;
+        activePieces[idx].immunities.disarmed = true;
+        activePieces[idx].version += 1.0;
+      } else {
+        if (burnImmunity) {
+          activePieces[idx].immunities.burning = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (freezeImmunity) {
+          activePieces[idx].immunities.frozen = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (slowImmunity) {
+          activePieces[idx].immunities.slowed = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (diseaseImmunity) {
+          activePieces[idx].immunities.diseased = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (poisonImmunity) {
+          activePieces[idx].immunities.poisoned = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (blindImmunity) {
+          activePieces[idx].immunities.blinded = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (charmImmunity) {
+          activePieces[idx].immunities.charmed = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (confuseImmunity) {
+          activePieces[idx].immunities.confused = true;
+          activePieces[idx].version += 0.1;
+        }
+        if (exposeImmunity) {
+          activePieces[idx].immunities.exposed = true;
+          activePieces[idx].version += 0.1;
+        }
       }
     }
   }
@@ -3585,19 +3601,19 @@ class Butler extends Admin {
     }
   }
 }
-//CHAIN reaction onPieceDestruction deal damage around head like bowling but deal +1 damage each time? //revised: onDealDamage, deal 1 damage to each adjacent enemy, any destroyed add +1 to count(dmg) for future damages
+//CHAIN reaction onPieceDestruction deal damage around head like bowling but deal +1 damage each time? //revised: onDealDamage, deal 1 damage to each adjacent enemy, any destroyed permanently add +1 damage to the next ";// Destroying a program deals 1 damage to each enemy adjacent to it's head, +1 damage each time this is triggered."// Resets to 1 each round.";//or enemy's attack???
 export class Chain extends Admin {
   static iconID = 296;
   static name = "Chain Reaction";
-  static description = "Destroying a program deals 1 damage to each enemy adjacent to it's head, +1 damage each time this is triggered."// Resets to 1 each round.";//or enemy's attack???
+  static description = "On attacking, deal an extra 1 damage to each adjacent enemy, any destroyed permanently add +1 damage to the next trigger.";// Destroying a program deals 1 damage to each enemy adjacent to it's head, +1 damage each time this is triggered."// Resets to 1 each round.";//or enemy's attack???
   static unicode = "U+26D3";//U+1F517
   static color = "rgb(247, 222, 162)";
   static rarity = 3;
   constructor() {
-    super(Chain.name, Chain.description, Chain.unicode, Chain.color, 4, Chain.rarity, 'gameState', 'onPieceDestruction')
+    super(Chain.name, Chain.description, Chain.unicode, Chain.color, 4, Chain.rarity, 'gameState', 'onDealDamage');//'onPieceDestruction')
   }
   private count = 0;
-  async apply({ id: _id, activePieces, piece }: { id: string; activePieces: Piece[], piece?: Piece }) {
+  /*async apply({ id: _id, activePieces, piece }: { id: string; activePieces: Piece[], piece?: Piece }) {
     if (!piece) return;
     const enemies = activePieces.filter(p => p.team === 'enemy');
 
@@ -3612,11 +3628,30 @@ export class Chain extends Admin {
       await enemy.takeDamage(1 + this.count);
     }
     this.count++
-  }
-  //situational so don't reset it
-  /*onRoundEnd() {LL
-    this.count = 0;
   }*/
+  async apply({ id: _id, activePieces, piece }: { id: string; activePieces: Piece[], piece?: Piece }) {
+    if (!piece) return;
+    //const idx = activePieces.findIndex(p => p.id === id);
+    //const dealer = activePieces[idx];
+    const enemies = activePieces.filter(p => p.team === 'enemy');
+
+    let increaseAmt = 0;
+    //for (const piece of activePieces) {
+    for (const enemy of enemies) {
+      const isAdjacent = piece.tiles.some(st =>
+        enemy.tiles.some(tt =>
+          Math.abs(st.x - tt.x) + Math.abs(st.y - tt.y) === 1)
+      );
+      if (!isAdjacent || enemy.id === piece.id) continue;
+      if (enemy.tiles.length + enemy.defenceRemaining <= this.count) {
+        increaseAmt += 1;
+      }
+      enemy.takeDamage(this.count);
+      this.isTriggering = true;
+      setTimeout(() => this.isTriggering = false, 250);
+    }
+    this.count += increaseAmt;
+  }
 }
 class Nose extends Admin {
   static iconID = 282;

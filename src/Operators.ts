@@ -1,5 +1,5 @@
 import type { OS } from "./types";
-import { Voucher, Mushroom, Garlic, Meat, Genie, Pandora, Update2, Dupe, Jar, Iron, Pray, Pin, Bed } from "./Items";
+import { Voucher, Mushroom, Garlic, Meat, Genie, Pandora, Update2, Dupe, Jar, Iron, Pray, Pin, Bed, Pepper } from "./Items";
 import { Abacus, Bank, Bubble, Cheese, Chemistry, Crystal, PetriDish, Seed, Volatile, Clippy, Notepad, StoneAge, Rune, OffRoader, AdminMap, Compass, Backdoor, Miner, Copier, Cherries, Sneakers, Palette, Hermes, Dove, LLM, Rainbow, Convenience, Toolbox, Schoolbag, Brain } from "./AdminPrograms";
 import { createDefaultStatuses } from "./types";
 
@@ -410,7 +410,7 @@ const Steam: OS = {
     items: [new Voucher],
     admins: [],
     lives: 3,
-    description: 'The Gamers choice. High starting memory, comes with all the essential base programs, and one voucher to redeem a free shop item.'
+    description: 'The Gamers choice. High starting memory, comes with a voucher to redeem a free shop item.'
 }
 const Penguin: OS = {//potato //shield
     iconID: 463,
@@ -424,7 +424,7 @@ const Penguin: OS = {//potato //shield
     items: [new Garlic, new Meat],
     admins: [],
     lives: 4,
-    description: 'A versatile system with extra lives. Start with some upgrade items.'
+    description: 'A versatile system with extra lives. Start with some strong upgrade items.'
 }
 
 const Window: OS = {//knife //shield //snail
@@ -435,23 +435,22 @@ const Window: OS = {//knife //shield //snail
     money: 5,
     memory: 6,
     adminSlots: 5,
-    blueprints: [knife, scissors, sling, snail, tp],
-    items: [],
-    admins: [],
+    blueprints: [scissors, snail, tp],
+    items: [new Mushroom, new Iron, new Pepper],
+    admins: [new Notepad],
     lives: 2,
-    description: 'Limited memory. Starts with some basic programs'
-
+    description: 'Limited memory. Starts with some basic programs and upgrade items.'
 }
 
 const Apple: OS = {
     iconID: 462,
     name: 'Apple',
     unicode: 'U+1F34F',
-    prefix: 'l',
+    prefix: 'M',
     money: 10,
     memory: 7,
     adminSlots: 4,
-    blueprints: [sling, shield, ant, bee],
+    blueprints: [rat, sling, shield, ant, bee, banana],
     items: [],
     admins: [],
     lives: 3,
@@ -672,4 +671,4 @@ const Debugger: OS = {
     description: 'FOR TESTING'
 }
 
-export const allOSes = [Window95, Steam, Window, Apple, Penguin, Temple, Fortran, Cobol, Arch, GNU, Amiga, Beos, OpenClaw, Explorer, Solaris, Satoshi,Debugger];
+export const allOSes = [Window95, Steam, Window, Apple, Penguin, Temple, Fortran, Cobol, Arch, GNU, Amiga, Beos, OpenClaw, Explorer, Solaris, Satoshi, Debugger];

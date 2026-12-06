@@ -1314,7 +1314,7 @@ class Copycat extends Piece {
     this.attack = target.getStat('attack');
     this.defence = target.getStat('defence');
     this.actions--
-    //this.statModifiers = target.statModifiers;
+    this.immunities = target.immunities;
   }
   //check for programs in range, inheret methods from them
 }
@@ -2600,7 +2600,7 @@ class Paragon extends Piece {
   static harmfulStatuses = ['diseased', 'slowed', 'blinded', 'burning', 'poisoned', 'frozen', 'charmed', 'confused', 'exposed', 'disarmed']
   async special(targets: Piece[]): Promise<void> {
     for (const targetPiece of targets) {
-      if (targetPiece.team === this.team) {
+      if (targetPiece.team === this.team && targetPiece.id !== this.id) {
         for (const key of Paragon.harmfulStatuses) {
           targetPiece.statuses[key] = false;
         }
@@ -4623,7 +4623,7 @@ class Super extends Piece {
 class Dolls extends Piece {//demote
   static iconID = 154;
   static name = "Matryoshka";
-  static description = "A program that can reduce it's defence to 1 place a copy of itself with -1 max size, -1 defence, and +1 moves"
+  static description = "A strong defensive program. If it's max size and defence remaining are greater than 1, can place a copy of itself with -1 max size, -1 defence, and +1 moves, but will reduce it's own defence to 1."
   static unicode = " U+1FA86";
   static color = "rgb(182, 29, 9)";
   static rarity = 6;
@@ -4633,14 +4633,14 @@ class Dolls extends Piece {//demote
     this.targetType = 'space'
   }
   async special({ target, activePieces }: { target: Coordinate, activePieces: Piece[] }): Promise<void> {
-    if (this.getStat('defence') <= 0 || this.defenceRemaining <= 1) return;//|| this.tiles.length <= 1 has to be bigger???
+    if (this.getStat('defence') <= 0 || this.defenceRemaining <= 1 || this.maxSize <= 1) return;//|| this.tiles.length <= 1 has to be bigger???
     const newDoll = new Dolls(target, this.team, this.removeCallback, crypto.randomUUID())
     //should we allow copying of stats also?
-    newDoll.maxSize = this.maxSize - 1;
+    newDoll.maxSize = Math.max(1, this.maxSize - 1);
     newDoll.moves = this.moves + 1;
     newDoll.range = this.range;
     newDoll.attack = this.attack;
-    newDoll.defence = this.defence - 1;
+    newDoll.defence = Math.max(0, this.defence - 1);
     newDoll.defenceRemaining = this.getStat('defence') - 1;
     newDoll.statModifiers = { ...this.statModifiers };//this copies modifiers
     //newTrojan.addModifier({moves: 2})

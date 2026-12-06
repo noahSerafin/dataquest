@@ -94,6 +94,34 @@ function isConnected(tiles: Set<string>): boolean {
   return visited.size === tiles.size;
 }
 
+function trimTiles(tiles: Set<string>): { tiles: Set<string>; width: number; height: number } {
+  if (tiles.size === 0) return { tiles, width: 0, height: 0 };
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  const coords = Array.from(tiles).map(parseCoord);
+  for (const c of coords) {
+    if (c.x < minX) minX = c.x;
+    if (c.x > maxX) maxX = c.x;
+    if (c.y < minY) minY = c.y;
+    if (c.y > maxY) maxY = c.y;
+  }
+
+  const trimmed = new Set<string>();
+  for (const c of coords) {
+    trimmed.add(key(c.x - minX, c.y - minY));
+  }
+
+  return {
+    tiles: trimmed,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  };
+}
+
 function carveGaps(tiles: Set<string>, width: number, height: number) {
   const totalTiles = width * height;
   const targetRemovals = Math.floor(totalTiles * 0.25);
@@ -291,16 +319,17 @@ export function generateNode(difficulty: number, stake: number = 0, options?: Ge
     //remove random -
     //use isconnected each time, restore if false;
     //stop when targetRemovals is reached
-    const carvedTiles = carveGaps(gridTiles, width, height);
+    const rawCarvedTiles = carveGaps(gridTiles, width, height);
+    const { tiles: carvedTiles, width: trimmedWidth, height: trimmedHeight } = trimTiles(rawCarvedTiles);
     const tiles: Coordinate[] = Array.from(carvedTiles).map(parseCoord);
 
     //4
     // Filter for tiles where x or y is on the boundary
     const edgeTiles = tiles.filter(t => 
         t.x === 0 || 
-        t.x === width - 1 || 
+        t.x === trimmedWidth - 1 || 
         t.y === 0 || 
-        t.y === height - 1
+        t.y === trimmedHeight - 1
     );
 
     // Fallback to any tile if no edge tiles exist after carving

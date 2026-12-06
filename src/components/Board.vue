@@ -51,6 +51,7 @@ function handlePlaceClick(tile: Coordinate) {
   emit('placeOnBoard', tile)
 }
 
+const containerEl = ref<HTMLDivElement | null>(null);
 const boardEl = ref<HTMLDivElement | null>(null);
 const mousePos = ref<{ x: number; y: number } | null>(null);
 const snapPos = ref<{ x: number; y: number } | null>(null);
@@ -186,12 +187,18 @@ const tileSet = computed(() => new Set(props.tiles.map(t => `${t.x},${t.y}`)))
 const fogSet = computed(() => { return new Set(props.foggedTiles.map(t => `${t.x},${t.y}`)) });
 console.log('set: ', [...fogSet.value])
 
-// Get cols/rows from tiles
+// Get trimmed bounds and cols/rows from tiles
+const minX = computed(() =>
+  props.tiles.length ? Math.min(...props.tiles.map(t => t.x)) : 0
+)
+const minY = computed(() =>
+  props.tiles.length ? Math.min(...props.tiles.map(t => t.y)) : 0
+)
 const cols = computed(() =>
-  props.tiles.length ? Math.max(...props.tiles.map(t => t.x)) + 1 : 0
+  props.tiles.length ? Math.max(...props.tiles.map(t => t.x)) - minX.value + 1 : 0
 )
 const rows = computed(() =>
-  props.tiles.length ? Math.max(...props.tiles.map(t => t.y)) + 1 : 0
+  props.tiles.length ? Math.max(...props.tiles.map(t => t.y)) - minY.value + 1 : 0
 )
 
 // Track screen size
@@ -218,9 +225,9 @@ const tileSize = computed(() => {
 const tileSize = ref(0)
 
 function recomputeTileSize() {
-  if (!boardEl.value) return
+  if (!containerEl.value || cols.value === 0 || rows.value === 0) return
 
-  const rect = boardEl.value.parentElement!.getBoundingClientRect()
+  const rect = containerEl.value.getBoundingClientRect()
 
   const maxTileWidth = rect.width / cols.value
   const maxTileHeight = rect.height / rows.value
@@ -240,13 +247,13 @@ function recomputeTileSize() {
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
-  if (!boardEl.value) return;
+  if (!containerEl.value) return;
 
   observer = new ResizeObserver(() => {
     recomputeTileSize()
   })
 
-  observer.observe(boardEl.value)
+  observer.observe(containerEl.value)
 })
 
 onBeforeUnmount(() => {
@@ -516,89 +523,99 @@ function resolveMove(
 
 
 <template>
-  <div class="container board-container" v-on:mousemove="onMouseMove">
-    <div ref="boardEl" v-if="cols > 0 && rows > 0" class="grid board" :style="{
-      width: '100%',
-      height: '100%',
-      gridTemplateColumns: `repeat(${cols}, ${tileSize}px)`,
-      gridTemplateRows: `repeat(${rows}, ${tileSize}px)`,
+  <div ref="containerEl" class="container board-container" v-on:mousemove="onMouseMove">
+    <div v-if="cols > 0 && rows > 0" class="board-grid-wrapper" :style="{
+      width: `${cols * tileSize}px`,
+      height: `${rows * tileSize}px`,
     }">
-      <template v-for="row in (Math.max(0, Math.floor(rows || 0)))" :key="row">
-        <template v-for="col in (Math.max(0, Math.floor(cols || 0)))" :key="`${col},${row}`">
-          <div class="border border-black" :class="tileSet.has(`${col - 1},${row - 1}`) ? 'tile' : 'tile-empty'"
-            :id="col - 1 + ', ' + (row - 1)" :style="tileSet.has(`${col - 1},${row - 1}`) ? {
-              backgroundColor: tileColor,
-              border: `2px solid ${edgeColor}`
-            } : {}" />
+      <div ref="boardEl" class="grid board" :style="{
+        width: '100%',
+        height: '100%',
+        gridTemplateColumns: `repeat(${cols}, ${tileSize}px)`,
+        gridTemplateRows: `repeat(${rows}, ${tileSize}px)`,
+      }">
+        <template v-for="row in (Math.max(0, Math.floor(rows || 0)))" :key="row">
+          <template v-for="col in (Math.max(0, Math.floor(cols || 0)))" :key="`${col},${row}`">
+            <div class="border border-black" :class="tileSet.has(`${minX + col - 1},${minY + row - 1}`) ? 'tile' : 'tile-empty'"
+              :id="(minX + col - 1) + ', ' + (minY + row - 1)" :style="tileSet.has(`${minX + col - 1},${minY + row - 1}`) ? {
+                backgroundColor: tileColor,
+                border: `2px solid ${edgeColor}`
+              } : {}" />
+          </template>
         </template>
-      </template>
-    </div>
-    <div v-if="player.fogged" class="fog-container" :style="{
-      width: '100%',
-      height: '100%',
-      gridTemplateColumns: `repeat(${cols}, ${tileSize}px)`,
-      gridTemplateRows: `repeat(${rows}, ${tileSize}px)`,
-    }">
-      <template v-for="row in (Math.max(0, Math.floor(rows || 0)))" :key="row">
-        <template v-for="col in (Math.max(0, Math.floor(cols || 0)))" :key="`${col},${row}`">
-          <div class="border border-black"
-            :class="fogSet.has(`${col - 1},${row - 1}`) ? 'tile fog-tile' : 'tile-empty fog-cleared'"
-            :id="(col - 1) + ', ' + (row - 1)" />
+      </div>
+      <div v-if="player.fogged" class="fog-container" :style="{
+        width: '100%',
+        height: '100%',
+        gridTemplateColumns: `repeat(${cols}, ${tileSize}px)`,
+        gridTemplateRows: `repeat(${rows}, ${tileSize}px)`,
+      }">
+        <template v-for="row in (Math.max(0, Math.floor(rows || 0)))" :key="row">
+          <template v-for="col in (Math.max(0, Math.floor(cols || 0)))" :key="`${col},${row}`">
+            <div class="border border-black"
+              :class="fogSet.has(`${minX + col - 1},${minY + row - 1}`) ? 'tile fog-tile' : 'tile-empty fog-cleared'"
+              :id="(minX + col - 1) + ', ' + (minY + row - 1)" />
+          </template>
         </template>
-      </template>
-    </div>
-    <!-- Render pieces -->
-    <div v-for="piece in pieces" class="piece-layer" :key="piece.id">
-      <PieceView :piece="piece" :selectedPiece="selectedPiece" :tileSize=tileSize :mapTiles=props.tiles cssclass="board"
-        :showFastControls=showFastControls :showStats="showStats" @select="$emit('handlePieceSelect', piece)"
-        @highlightTargets="highlightTargets" @highlightSpecials="highlightSpecials" @deselect="$emit('deselect')" />
-    </div>
-    <!-- 
-      @highlightMoves="highlightMoves"
-    Highlights -->
-    <div v-for="(tile, index) in moveHighlights" :key="index" class="highlight-tile" :style="{
-      left: (tile.x * tileSize) + 1 + 'px',
-      top: (tile.y * tileSize) + 1 + 'px',
-      width: (tileSize - 5) + 'px',
-      height: (tileSize - 5) + 'px',
-    }" />
-    <div v-for="(tile, index) in moveButtons"
-      v-if="(selectedPiece instanceof Piece) && ((selectedPiece.team === 'player' && !selectedPiece.statuses.charmed) || (selectedPiece.statuses.charmed && selectedPiece.team === 'enemy'))"
-      :key="index" class="highlight-tile" :class="['move-button', `move-button-${tile.direction}`]"
-      v-on:click="resolveMove(tile, moveButtons);" :style="{
-        left: (tile.x * tileSize) + 1 + 'px',
-        top: (tile.y * tileSize) + 1 + 'px',
-        width: (tileSize - 5) + 'px',
-        height: (tileSize - 5) + 'px',
-      }" />
-    <div v-for="(tile, index) in inRangeHighlights" :key="index" :id="`atk-${tile.x}-${tile.y}`"
-      class="highlight-tile red" :class="{ 'disabled-target': (selectedPiece instanceof Piece) && selectedPiece.team === 'enemy' && !selectedPiece.statuses.charmed }" v-on:click="$emit('damagePieceAt', tile)" :style="{
-        left: (tile.x * tileSize) + 1 + 'px',
-        top: (tile.y * tileSize) + 1 + 'px',
-        width: (tileSize - 5) + 'px',
-        height: (tileSize - 5) + 'px',
-      }" />
-    <div v-for="(tile, index) in specialHighlights" :key="index" :id="`atk-${tile.x}-${tile.y}`"
-      class="highlight-tile yellow" v-on:click="$emit('specialActionAt', tile)" :style="{
-        left: (tile.x * tileSize) + 1 + 'px',
-        top: (tile.y * tileSize) + 1 + 'px',
-        width: (tileSize - 5) + 'px',
-        height: (tileSize - 5) + 'px',
-      }" />
-    <div v-if="player.canPlace && (placementMode || isFirstTurn)" v-for="(tile, index) in placementHighlights"
-      :id="`place-${tile.x}-${tile.y}`" :key="index" :class="`highlight-tile green placement-tile ${!props.isFirstTurn ? 'placement-tile-tip' : ''}`"
-      @mouseup="onMouseUp" v-on:click="handlePlaceClick(tile)" :data-x="tile.x" :data-y="tile.y" :style="{
-        left: (tile.x * tileSize) + 1 + 'px',
-        top: (tile.y * tileSize) + 1 + 'px',
-        width: (tileSize - 5) + 'px',
-        height: (tileSize - 5) + 'px',
-      }" />
-    <div :id="selectedPiece?.id + '-ghost'" v-if="pieceToPlace" class="ghost-piece" :style="ghostStyle">
-      <template v-if="!ghostUseUnicode">
-        <div class="ghost-sprite" :style="ghostSpriteStyle"></div>
-        <div v-if="pieceToPlace.hybridIconID !== undefined" class="ghost-sprite" :style="ghostHybridSpriteStyle"></div>
-      </template>
-      <template v-else>{{ ghostUnicode }}</template>
+      </div>
+      <div class="board-overlay-layer" :style="{
+        left: `${-minX * tileSize}px`,
+        top: `${-minY * tileSize}px`,
+      }">
+        <!-- Render pieces -->
+        <div v-for="piece in pieces" class="piece-layer" :key="piece.id">
+          <PieceView :piece="piece" :selectedPiece="selectedPiece" :tileSize=tileSize :mapTiles=props.tiles cssclass="board"
+            :showFastControls=showFastControls :showStats="showStats" @select="$emit('handlePieceSelect', piece)"
+            @highlightTargets="highlightTargets" @highlightSpecials="highlightSpecials" @deselect="$emit('deselect')" />
+        </div>
+        <!-- 
+          @highlightMoves="highlightMoves"
+        Highlights -->
+        <div v-for="(tile, index) in moveHighlights" :key="index" class="highlight-tile" :style="{
+          left: (tile.x * tileSize) + 1 + 'px',
+          top: (tile.y * tileSize) + 1 + 'px',
+          width: (tileSize - 5) + 'px',
+          height: (tileSize - 5) + 'px',
+        }" />
+        <div v-for="(tile, index) in moveButtons"
+          v-if="(selectedPiece instanceof Piece) && ((selectedPiece.team === 'player' && !selectedPiece.statuses.charmed) || (selectedPiece.statuses.charmed && selectedPiece.team === 'enemy'))"
+          :key="index" class="highlight-tile" :class="['move-button', `move-button-${tile.direction}`]"
+          v-on:click="resolveMove(tile, moveButtons);" :style="{
+            left: (tile.x * tileSize) + 1 + 'px',
+            top: (tile.y * tileSize) + 1 + 'px',
+            width: (tileSize - 5) + 'px',
+            height: (tileSize - 5) + 'px',
+          }" />
+        <div v-for="(tile, index) in inRangeHighlights" :key="index" :id="`atk-${tile.x}-${tile.y}`"
+          class="highlight-tile red" :class="{ 'disabled-target': (selectedPiece instanceof Piece) && selectedPiece.team === 'enemy' && !selectedPiece.statuses.charmed }" v-on:click="$emit('damagePieceAt', tile)" :style="{
+            left: (tile.x * tileSize) + 1 + 'px',
+            top: (tile.y * tileSize) + 1 + 'px',
+            width: (tileSize - 5) + 'px',
+            height: (tileSize - 5) + 'px',
+          }" />
+        <div v-for="(tile, index) in specialHighlights" :key="index" :id="`atk-${tile.x}-${tile.y}`"
+          class="highlight-tile yellow" v-on:click="$emit('specialActionAt', tile)" :style="{
+            left: (tile.x * tileSize) + 1 + 'px',
+            top: (tile.y * tileSize) + 1 + 'px',
+            width: (tileSize - 5) + 'px',
+            height: (tileSize - 5) + 'px',
+          }" />
+        <div v-if="player.canPlace && (placementMode || isFirstTurn)" v-for="(tile, index) in placementHighlights"
+          :id="`place-${tile.x}-${tile.y}`" :key="index" :class="`highlight-tile green placement-tile ${!props.isFirstTurn ? 'placement-tile-tip' : ''}`"
+          @mouseup="onMouseUp" v-on:click="handlePlaceClick(tile)" :data-x="tile.x" :data-y="tile.y" :style="{
+            left: (tile.x * tileSize) + 1 + 'px',
+            top: (tile.y * tileSize) + 1 + 'px',
+            width: (tileSize - 5) + 'px',
+            height: (tileSize - 5) + 'px',
+          }" />
+      </div>
+      <div :id="selectedPiece?.id + '-ghost'" v-if="pieceToPlace" class="ghost-piece" :style="ghostStyle">
+        <template v-if="!ghostUseUnicode">
+          <div class="ghost-sprite" :style="ghostSpriteStyle"></div>
+          <div v-if="pieceToPlace.hybridIconID !== undefined" class="ghost-sprite" :style="ghostHybridSpriteStyle"></div>
+        </template>
+        <template v-else>{{ ghostUnicode }}</template>
+      </div>
     </div>
   </div>
 </template>
@@ -606,9 +623,23 @@ function resolveMove(
 <style scoped>
 .board-container {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
   max-height: 100%;
   -webkit-overflow-scrolling: touch;
+}
+
+.board-grid-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.board-overlay-layer {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 .grid {

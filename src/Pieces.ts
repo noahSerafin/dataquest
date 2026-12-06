@@ -4640,7 +4640,7 @@ class Dolls extends Piece {//demote
     newDoll.moves = this.moves + 1;
     newDoll.range = this.range;
     newDoll.attack = this.attack;
-    newDoll.defence = Math.max(0, this.defence - 1);
+    newDoll.defence = Math.max(0, this.getStat('defence') - 1);
     newDoll.defenceRemaining = this.getStat('defence') - 1;
     newDoll.statModifiers = { ...this.statModifiers };//this copies modifiers
     //newTrojan.addModifier({moves: 2})

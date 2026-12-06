@@ -3,6 +3,7 @@ import { createDefaultStatuses } from "./types";
 import { Player } from "./Player";
 import damageSoundUrl from '../sfx/damageShort.ogg';
 import trapSoundUrl from '../sfx/trap.ogg';
+import useSpecialSoundUrl from '../sfx/specialAlt.ogg';
 import move1SoundUrl from '../sfx/move1.ogg';
 import move2SoundUrl from '../sfx/move2.ogg';
 import move3SoundUrl from '../sfx/move3.ogg';
@@ -10,12 +11,15 @@ import move4SoundUrl from '../sfx/move4.ogg';
 import { playSoundFx, preloadSound, sleep } from "./helperFunctions";
 import { Random } from "./Random";
 import { DEFAULT_VERSION, addVersion, getStatVersionDelta } from "./version";
+import swordSoundUrl from '../sfx/specials/sword.ogg';
+import blockSoundUrl from '../sfx/specials/block.ogg';
+import slowSoundUrl from '../sfx/specials/slow.ogg';
+import loseMoneySoundUrl from '../sfx/loseCash.ogg';
 
 const moveSoundUrls = [move1SoundUrl, move2SoundUrl, move3SoundUrl, move4SoundUrl];
 
-// Preload all sounds
+// Preload shared sounds (piece special sounds are preloaded on piece instantiation)
 preloadSound(damageSoundUrl);
-preloadSound(trapSoundUrl);
 moveSoundUrls.forEach(preloadSound);
 
 export abstract class Piece {
@@ -72,6 +76,7 @@ export abstract class Piece {
   static unicode: string
   static color: string
   static rarity: number
+  static specialSound: string = useSpecialSoundUrl
   name: string
   description: string
   unicode: string
@@ -137,16 +142,33 @@ export abstract class Piece {
     this.id = id ?? crypto.randomUUID()
     this.iconID = (this.constructor as any).iconID ?? -1
 
-    // Wrap special method to play sound effect dynamically
-    const originalSpecial = this.special;
-    this.special = async function (target: any) {
-      if (this.specialName) {
-        if (this.targetType === 'trapPiece') {
-          playSoundFx(trapSoundUrl, 1.0);
+    // Preload and wrap special method to play the piece class's specialSound
+    const ctor = this.constructor as typeof Piece;
+    const hasOwnSpecialSound = Object.prototype.hasOwnProperty.call(ctor, 'specialSound');
+    const hasSpecial = this.special !== Piece.prototype.special;
+
+    if (hasSpecial) {
+      if (this.headPosition.x >= 0 && this.headPosition.y >= 0) {
+        if (hasOwnSpecialSound) {
+          preloadSound(ctor.specialSound);
+        } else {
+          queueMicrotask(() => {
+            preloadSound(this.targetType === 'trapPiece' ? trapSoundUrl : Piece.specialSound);
+          });
         }
       }
-      return originalSpecial.call(this, target);
-    };
+
+      const originalSpecial = this.special;
+      this.special = async function (target: any) {
+        if (this.specialName || this.targetType === 'trapPiece') {
+          const soundUrl = hasOwnSpecialSound
+            ? ctor.specialSound
+            : (this.targetType === 'trapPiece' ? trapSoundUrl : Piece.specialSound);
+          playSoundFx(soundUrl, 1.0);
+        }
+        return originalSpecial.call(this, target);
+      };
+    }
   }
 
   addPopup(popup: { text: string; color?: string; type?: string, isFixed?: boolean }) {
@@ -525,6 +547,7 @@ class Dagger extends Piece {
   static unicode = "U+1F5E1";
   static color = "#37b6e9ff";
   static rarity = 2;
+  static specialSound = swordSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Dagger.name, Dagger.description, Dagger.unicode, 3, 2, 1, 3, 0, Dagger.color, headPosition, [headPosition], team, Dagger.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -544,6 +567,7 @@ class Paladin extends Piece {
   static unicode = "U+1F540";
   static color = "rgb(84, 160, 190)";
   static rarity = 3;
+  static specialSound = blockSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Paladin.name, Paladin.description, Paladin.unicode, 3, 2, 2, 2, 3, Paladin.color, headPosition, [headPosition], team, Paladin.rarity, removeCallback, id)
     this.targetType = 'piece';// 'group'
@@ -568,6 +592,7 @@ class Arms extends Piece {
   static unicode = "U+2694";
   static color = "#1b84caff";
   static rarity = 4;
+  static specialSound = swordSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Arms.name, Arms.description, Arms.unicode, 3, 2, 1, 4, 0, Arms.color, headPosition, [headPosition], team, Arms.rarity, removeCallback, id)
     this.specialName = 'Assault';
@@ -591,6 +616,7 @@ class Shield extends Piece {
   static unicode = "U+1F6E1";
   static color = "#2fa7ca";
   static rarity = 1;
+  static specialSound = blockSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Shield.name, Shield.description, Shield.unicode, 2, 1, 1, 0, 1, Shield.color, headPosition, [headPosition], team, Shield.rarity, removeCallback, id)
     this.specialName = 'Blockade'
@@ -610,6 +636,7 @@ class Aegis extends Piece {
   static unicode = "U+26FB";
   static color = "#06789bff";
   static rarity = 2;
+  static specialSound = blockSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Aegis.name, Aegis.description, Aegis.unicode, 3, 2, 0, 1, 2, Aegis.color, headPosition, [headPosition], team, Aegis.rarity, removeCallback, id)
     this.specialName = 'Parry';
@@ -655,6 +682,7 @@ class Acorn extends Piece {
   static unicode = "U+1F330";
   static color = "rgb(124, 92, 32)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Acorn.name, Acorn.description, Acorn.unicode, 1, 0, 1, 0, 0, Acorn.color, headPosition, [headPosition], team, Acorn.rarity, removeCallback, id)
     this.specialName = 'Grow';
@@ -678,6 +706,7 @@ class Tree extends Piece {
   static unicode = "U+1F333";
   static color = "rgb(45, 162, 34)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Tree.name, Tree.description, Tree.unicode, 5, 1, 1, 0, 1, Tree.color, headPosition, [headPosition], team, Tree.rarity, removeCallback, id)
     this.specialName = 'Seed';
@@ -703,6 +732,7 @@ class Coconut extends Piece {
   static unicode = "U+1F965";
   static color = "rgb(224, 207, 108)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Coconut.name, Coconut.description, Coconut.unicode, 2, 2, 1, 2, 1, Coconut.color, headPosition, [headPosition], team, Coconut.rarity, removeCallback, id)
     this.specialName = 'Grow';
@@ -726,6 +756,7 @@ class Palm extends Piece {
   static unicode = "U+1F334";
   static color = "rgb(21, 252, 233)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Palm.name, Palm.description, Palm.unicode, 3, 1, 1, 0, 2, Palm.color, headPosition, [headPosition], team, Palm.rarity, removeCallback, id)
     this.specialName = 'Fruit';
@@ -764,6 +795,7 @@ class Chicken extends Piece {
   static unicode = "U+1F414";
   static color = "rgb(253, 214, 141)";
   static rarity = 2;;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Chicken.name, Chicken.description, Chicken.unicode, 2, 2, 1, 1, 0, Chicken.color, headPosition, [headPosition], team, Chicken.rarity, removeCallback, id)
     this.specialName = 'Lay Egg';
@@ -785,6 +817,7 @@ class Chick extends Piece {
   static unicode = "U+1F423";
   static color = "rgb(243, 242, 155)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Chick.name, Chick.description, Chick.unicode, 2, 1, 1, 0, 0, Chick.color, headPosition, [headPosition], team, Chick.rarity, removeCallback, id)
     this.specialName = 'Mature';
@@ -811,6 +844,7 @@ class Egg extends Piece {
   static unicode = "U+1F95A";
   static color = "rgb(240, 232, 216)";
   static rarity = 1;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Egg.name, Egg.description, Egg.unicode, 1, 0, 1, 0, 1, Egg.color, headPosition, [headPosition], team, Egg.rarity, removeCallback, id)
     this.specialName = 'Hatch';
@@ -846,6 +880,7 @@ class Gate extends Piece {
   static unicode = "U+13208";//"U+26E9";
   static color = "#ff9900ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Gate.name, Gate.description, Gate.unicode, 1, 1, 1, 0, 3, Gate.color, headPosition, [headPosition], team, Gate.rarity, removeCallback, id)
     this.targetType = 'space';//line?? how does this work with larger ranges than 1?
@@ -920,6 +955,7 @@ class Firewall extends Piece {
   static unicode = "U+1F525";
   static color = "#ff0000";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Firewall.name, Firewall.description, Firewall.unicode, 12, 2, 1, 2, 2, Firewall.color, headPosition, [headPosition], team, Firewall.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -942,6 +978,7 @@ class Pitfall extends Piece {
   static unicode = "U+1F573";
   static color = "#5d3900";
   static rarity = 3;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Pitfall.name, Pitfall.description, Pitfall.unicode, 6, 1, 0, 0, 0, Pitfall.color, headPosition, [headPosition], team, Pitfall.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -965,6 +1002,7 @@ class Shovel extends Piece {
   static unicode = "U+1FA8F";
   static color = "rgb(94, 35, 1)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Shovel.name, Shovel.description, Shovel.unicode, 3, 1, 1, 3, 2, Shovel.color, headPosition, [headPosition], team, Shovel.rarity, removeCallback, id)
     this.specialName = 'Dig';
@@ -1015,6 +1053,7 @@ export class Lance extends Piece {
   static unicode = "U+1F3A0";
   static color = "#27ced0";
   static rarity = 2;
+  static specialSound = swordSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Lance.name, Lance.description, Lance.unicode, 3, 2, 2, 2, 0, Lance.color, headPosition, [headPosition], team, Lance.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Charge';
@@ -1051,6 +1090,7 @@ class Trojan extends Piece {
   static unicode = "U+1F40E";//"U+1F434";
   static color = "#c51b1bff";
   static rarity = 3;//4? appears often in shop
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Trojan.name, Trojan.description, Trojan.unicode, 1, 1, 1, 1, 0, Trojan.color, headPosition, [headPosition], team, Trojan.rarity, removeCallback, id)//horse head atm //military helmet "U+1FA96"
     this.specialName = 'Copy';
@@ -1089,6 +1129,7 @@ class Cannon extends Piece {
   static unicode = "U+1F3B1";//TODO change this
   static color = "#bb3030ff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Cannon.name, Cannon.description, Cannon.unicode, 2, 1, 5, 3, 1, Cannon.color, headPosition, [headPosition], team, Cannon.rarity, removeCallback, id) //water pistol
     this.specialName = 'Fire';
@@ -1114,6 +1155,7 @@ class Nerf extends Piece {
   static unicode = "U+1F52B";
   static color = "#e7ff13ff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Nerf.name, Nerf.description, Nerf.unicode, 3, 1, 3, 0, 0, Nerf.color, headPosition, [headPosition], team, Nerf.rarity, removeCallback, id) //water pistol
     this.targetType = 'piece'
@@ -1137,6 +1179,7 @@ class Tank extends Piece {
   static unicode = "U+1F94C";
   static color = "#00470a";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Tank.name, Tank.description, Tank.unicode, 4, 2, 5, 3, 3, Tank.color, headPosition, [headPosition], team, Tank.rarity, removeCallback, id)//curling stone //cog "U+2699 U+FE0F",
     this.specialName = 'Fire';
@@ -1162,6 +1205,7 @@ class Dynamite extends Piece {
   static unicode = "U+1F9E8";
   static color = "rgb(43, 26, 26)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Dynamite.name, Dynamite.description, Dynamite.unicode, 1, 2, 2, 6, 0, Dynamite.color, headPosition, [headPosition], team, Dynamite.rarity, removeCallback, id)
     this.specialName = 'Boom';
@@ -1187,6 +1231,7 @@ class Bomb extends Piece {
   static unicode = "U+1F4A3";
   static color = "rgb(255, 32, 32)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bomb.name, Bomb.description, Bomb.unicode, 1, 2, 3, 10, 0, Bomb.color, headPosition, [headPosition], team, Bomb.rarity, removeCallback, id)
     this.specialName = 'Boom';
@@ -1212,6 +1257,7 @@ class Dataworm extends Piece {
   static unicode = "U+1FAB1";//"U+1F41B";
   static color = "#ee74eeff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Dataworm.name, Dataworm.description, Dataworm.unicode, 6, 3, 1, 4, 2, Dataworm.color, headPosition, [headPosition], team, Dataworm.rarity, removeCallback, id)
     this.specialName = 'Tunnel';
@@ -1258,6 +1304,7 @@ class Snake extends Piece {
   static unicode = "U+1F40D";
   static color = "#034d22ff";
   static rarity = 2;//1?
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Snake.name, Snake.description, Snake.unicode, 3, 1, 1, 1, 0, Snake.color, headPosition, [headPosition], team, Snake.rarity, removeCallback, id)
     this.specialName = 'Swallow';
@@ -1298,6 +1345,7 @@ class Copycat extends Piece {
   static unicode = "U+1F63C";//"U+1F431";
   static color = "#6a008a";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Copycat.name, Copycat.description, Copycat.unicode, 1, 2, 2, 0, 0, Copycat.color, headPosition, [headPosition], team, Copycat.rarity, removeCallback, id)
     this.targetType = 'piece';
@@ -1326,6 +1374,7 @@ export class Banana extends Piece {
   static unicode = "U+1F34C";
   static color = "#2f724b";
   static rarity = 1;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Banana.name, Banana.description, Banana.unicode, 1, 1, 0, 0, 0, Banana.color, headPosition, [headPosition], team, Banana.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -1346,6 +1395,7 @@ class Trap extends Piece {
   static unicode = "U+1FAA4";
   static color = "#686026";
   static rarity = 3;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Trap.name, Trap.description, Trap.unicode, 1, 1, 0, 0, 0, Trap.color, headPosition, [headPosition], team, Trap.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -1377,6 +1427,7 @@ class Lovebomb extends Piece {
   static unicode = "U+1F498";
   static color = "#682646";
   static rarity = 5;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Lovebomb.name, Lovebomb.description, Lovebomb.unicode, 1, 1, 0, 0, 0, Lovebomb.color, headPosition, [headPosition], team, Lovebomb.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -1405,6 +1456,7 @@ class Tar extends Piece {
   static unicode = "U+2668";
   static color = "#686026";
   static rarity = 2;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Tar.name, Tar.description, Tar.unicode, 4, 1, 0, 0, 0, Tar.color, headPosition, [headPosition], team, Tar.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -1433,6 +1485,7 @@ class Mine extends Piece {
   static unicode = "U+1F4A5";// MAP SYMBOL FOR LIGHTHOUSE, U+26EF
   static color = "#ff9d00";
   static rarity = 4;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Mine.name, Mine.description, Mine.unicode, 1, 1, 0, 5, 0, Mine.color, headPosition, [headPosition], team, Mine.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -1459,6 +1512,7 @@ class Oil extends Piece {
   static unicode = "U+1F6E2";
   static color = "#3a3a3a";
   static rarity = 4;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Oil.name, Oil.description, Oil.unicode, 3, 2, 0, 0, 2, Oil.color, headPosition, [headPosition], team, Oil.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -1487,6 +1541,7 @@ class Web extends Piece {
   static unicode = "U+1F578";
   static color = "rgb(96, 96, 96)";
   static rarity = 2; //maybe it should be a low level trap piece?
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Web.name, Web.description, Web.unicode, 1, 0, 0, 0, 0, Web.color, headPosition, [headPosition], team, Web.rarity, removeCallback, id)//1 movement?
     this.targetType = 'trapPiece';
@@ -1517,6 +1572,7 @@ class Spider extends Piece {
   static color = "#a8743f";
   //U+1F577 U+FE0F spider trail is trap
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Spider.name, Spider.description, Spider.unicode, 2, 3, 1, 3, 0, Spider.color, headPosition, [headPosition], team, Spider.rarity, removeCallback, id)
     this.specialName = 'Weave';
@@ -1537,6 +1593,7 @@ class Germ extends Piece {
   static unicode = "U+1F9A0";
   static color = "#27ff00";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Germ.name, Germ.description, Germ.unicode, 1, 4, 1, 1, 0, Germ.color, headPosition, [headPosition], team, Germ.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -1567,6 +1624,7 @@ class Vice extends Piece {
   static unicode = "U+1F5DC";
   static color = "#f5d58d";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Vice.name, Vice.description, Vice.unicode, 2, 2, 1, 2, 1, Vice.color, headPosition, [headPosition], team, Vice.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -1590,6 +1648,7 @@ class Watchman extends Piece {
   static unicode = "U+1F441";
   static color = "#6730cf";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Watchman.name, Watchman.description, Watchman.unicode, 2, 2, 3, 1, 0, Watchman.color, headPosition, [headPosition], team, Watchman.rarity, removeCallback, id)
     this.targetType = 'group'
@@ -1622,6 +1681,7 @@ class Magnet extends Piece {
   static unicode = "U+1F9F2";
   static color = "#6fa9ffff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Magnet.name, Magnet.description, Magnet.unicode, 2, 2, 3, 2, 1, Magnet.color, headPosition, [headPosition], team, Magnet.rarity, removeCallback, id)
     this.targetType = 'line'
@@ -1672,6 +1732,7 @@ class Hopper extends Piece {
   static unicode = "U+1F998";
   static color = "#f4e113";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Hopper.name, Hopper.description, Hopper.unicode, 1, 3, 2, 2, 1, Hopper.color, headPosition, [headPosition], team, Hopper.rarity, removeCallback, id)
     this.targetType = 'space'
@@ -1733,6 +1794,7 @@ class Sponge extends Piece {
   static unicode = "U+1F9FD";
   static color = "#3dfded";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Sponge.name, Sponge.description, Sponge.unicode, 1, 2, 1, 0, 0, Sponge.color, headPosition, [headPosition], team, Sponge.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -1764,6 +1826,7 @@ class Puffer extends Piece {
   static unicode = "U+1F421";
   static color = "#0d8affff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Puffer.name, Puffer.description, Puffer.unicode, 4, 2, 1, 2, 2, Puffer.color, headPosition, [headPosition], team, Puffer.rarity, removeCallback, id)
     this.specialName = 'Puffup';
@@ -1785,6 +1848,7 @@ class Nuke extends Piece {
   static unicode = "U+2622";
   static color = "#ff0000ff";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Nuke.name, Nuke.description, Nuke.unicode, 1, 1, 4, 15, 0, Nuke.color, headPosition, [headPosition], team, Nuke.rarity, removeCallback, id)
     this.specialName = 'BOOM';
@@ -1808,6 +1872,7 @@ class Highwayman extends Piece {
   static unicode = "U+1F9B9";
   static color = "#494646ff";
   static rarity = 3;
+  static specialSound = loseMoneySoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Highwayman.name, Highwayman.description, Highwayman.unicode, 2, 2, 1, 3, 0, Highwayman.color, headPosition, [headPosition], team, Highwayman.rarity, removeCallback, id)
     this.specialName = 'Steal';
@@ -1841,6 +1906,7 @@ class Tengu extends Piece {
   static unicode = "U+1F47A";
   static color = "rgb(90, 0, 60)";
   static rarity = 3;//buff?
+  static specialSound = loseMoneySoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Tengu.name, Tengu.description, Tengu.unicode, 2, 2, 2, 2, 0, Tengu.color, headPosition, [headPosition], team, Tengu.rarity, removeCallback, id)
     this.specialName = 'Curse';
@@ -1876,6 +1942,7 @@ class Elephant extends Piece {
   static unicode = "U+1F418";
   static color = "rgb(253, 208, 118)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Elephant.name, Elephant.description, Elephant.unicode, 5, 2, 1, 3, 2, Elephant.color, headPosition, [headPosition], team, Elephant.rarity, removeCallback, id)
     this.specialName = 'Trample';
@@ -1916,6 +1983,7 @@ class Mammoth extends Piece {
   static unicode = "U+1F9A3"
   static color = "rgb(206, 228, 236)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Mammoth.name, Mammoth.description, Mammoth.unicode, 6, 2, 1, 3, 3, Mammoth.color, headPosition, [headPosition], team, Mammoth.rarity, removeCallback, id)
     this.specialName = 'Trample2.0';
@@ -1956,6 +2024,7 @@ class Snowman extends Piece {
   static unicode = "U+26C4";
   static color = "#4e4e4eff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Snowman.name, Snowman.description, Snowman.unicode, 2, 1, 1, 3, 0, Snowman.color, headPosition, [headPosition], team, Snowman.rarity, removeCallback, id)
     this.specialName = 'Snowball';
@@ -1994,6 +2063,7 @@ class Fencer extends Piece {
   static unicode = "U+1F93A";
   static color = "#3b79c9ff";
   static rarity = 3;
+  static specialSound = swordSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Fencer.name, Fencer.description, Fencer.unicode, 3, 2, 1, 2, 1, Fencer.color, headPosition, [headPosition], team, Fencer.rarity, removeCallback, id)
     this.specialName = 'En garde';
@@ -2014,6 +2084,7 @@ export class Pawn extends Piece {
   static unicode = "U+265F";//♟️
   static color = "#131313ff";
   static rarity = 3;//4?
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Pawn.name, Pawn.description, Pawn.unicode, 1, 1, 1, 1, 0, Pawn.color, headPosition, [headPosition], team, Pawn.rarity, removeCallback, id)
     this.specialName = 'Promote';
@@ -2079,6 +2150,7 @@ class Larva extends Piece {
   static unicode = "U+1F41B";
   static color = "#f5f4e2ff";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Larva.name, Larva.description, Larva.unicode, 3, 1, 1, 1, 0, Larva.color, headPosition, [headPosition], team, Larva.rarity, removeCallback, id)
     this.specialName = 'Feed';
@@ -2121,6 +2193,7 @@ class Wasp extends Piece {
   static unicode = "U+131A4";
   static color = "#b4b359ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Wasp.name, Wasp.description, Wasp.unicode, 3, 2, 1, 3, 1, Wasp.color, headPosition, [headPosition], team, Wasp.rarity, removeCallback, id)
     this.specialName = 'Inject';
@@ -2176,6 +2249,7 @@ class Flute extends Piece {
   static unicode = "U+1FA88";
   static color = "rgb(96, 197, 157)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Flute.name, Flute.description, Flute.unicode, 1, 1, 1, 0, 0, Flute.color, headPosition, [headPosition], team, Flute.rarity, removeCallback, id)
     this.specialName = 'Summon'
@@ -2200,6 +2274,7 @@ class Rabbit extends Piece {
   static unicode = "U+1F407";
   static color = "rgb(47, 179, 106)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Rabbit.name, Rabbit.description, Rabbit.unicode, 2, 4, 1, 1, 0, Rabbit.color, headPosition, [headPosition], team, Rabbit.rarity, removeCallback, id)
     this.specialName = 'Breed'
@@ -2224,6 +2299,7 @@ class LabRat extends Piece {
   static unicode = "U+1F401";
   static color = "rgb(174, 255, 171)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(LabRat.name, LabRat.description, LabRat.unicode, 2, 3, 1, 2, 0, LabRat.color, headPosition, [headPosition], team, LabRat.rarity, removeCallback, id)
     this.specialName = 'Fleas'
@@ -2251,6 +2327,7 @@ class Bat extends Piece {
   static unicode = "U+1F987";
   static color = "#ff290dff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bat.name, Bat.description, Bat.unicode, 3, 3, 1, 3, 1, Bat.color, headPosition, [headPosition], team, Bat.rarity, removeCallback, id)
     this.specialName = 'Bite';
@@ -2284,6 +2361,7 @@ class Dragon extends Piece {
   static unicode = "U+1F409";
   static color = "#5feb76ff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Dragon.name, Dragon.description, Dragon.unicode, 6, 2, 2, 4, 2, Dragon.color, headPosition, [headPosition], team, Dragon.rarity, removeCallback, id)
     this.specialName = 'Fire Breath';
@@ -2314,6 +2392,7 @@ class Ink extends Piece {
   static unicode = "U+1F322";//"U+26AB";
   static color = "#303030ff";
   static rarity = 3;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Ink.name, Ink.description, Ink.unicode, 2, 1, 0, 0, 0, Ink.color, headPosition, [headPosition], team, Ink.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -2339,6 +2418,7 @@ class Squid extends Piece {
   static unicode = "U+1F991";
   static color = "#08004dff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Squid.name, Squid.description, Squid.unicode, 5, 2, 1, 3, 1, Squid.color, headPosition, [headPosition], team, Squid.rarity, removeCallback, id)
     this.immunities.blinded = true;
@@ -2382,6 +2462,7 @@ class Snail extends Piece {
   static unicode = "U+1F40C";
   static color = "#4d3502ff";
   static rarity = 1;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Snail.name, Snail.description, Snail.unicode, 2, 1, 1, 1, 1, Snail.color, headPosition, [headPosition], team, Snail.rarity, removeCallback, id)
     this.targetType = 'self'
@@ -2404,6 +2485,7 @@ class Shark extends Piece {
   static unicode = "U+1F988";
   static color = "#0061bdff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Shark.name, Shark.description, Shark.unicode, 4, 4, 1, 4, 1, Shark.color, headPosition, [headPosition], team, Shark.rarity, removeCallback, id)
     this.specialName = 'Swim'
@@ -2423,6 +2505,7 @@ class Greatshield extends Piece {
   static unicode = "U+26C9";
   static color = "rgba(0, 82, 85, 1)";
   static rarity = 6;
+  static specialSound = blockSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Greatshield.name, Greatshield.description, Greatshield.unicode, 5, 2, 2, 2, 5, Greatshield.color, headPosition, [headPosition], team, Greatshield.rarity, removeCallback, id)
     this.specialName = 'Testudo';
@@ -2447,6 +2530,7 @@ class Wizard extends Piece {
   static unicode = "U+1F9D9";
   static color = "#7600c5ff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Wizard.name, Wizard.description, Wizard.unicode, 3, 2, 3, 2, 2, Wizard.color, headPosition, [headPosition], team, Wizard.rarity, removeCallback, id)
     this.specialName = 'Install'
@@ -2479,6 +2563,7 @@ class Ninja extends Piece {
   static unicode = "U+1F977";
   static color = "#000000ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Ninja.name, Ninja.description, Ninja.unicode, 1, 3, 2, 3, 0, Ninja.color, headPosition, [headPosition], team, Ninja.rarity, removeCallback, id)
     this.specialName = 'Hide'
@@ -2499,6 +2584,7 @@ class Fairy extends Piece {
   static unicode = "U+1F9DA";
   static color = "rgb(123, 176, 245)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Fairy.name, Fairy.description, Fairy.unicode, 2, 3, 3, 3, 0, Fairy.color, headPosition, [headPosition], team, Fairy.rarity, removeCallback, id)
     this.specialName = 'Bless'
@@ -2536,6 +2622,7 @@ class Doctor extends Piece {
   static unicode = "U+1FA7A";
   static color = "rgb(13, 255, 223)";
   static rarity = 2;//3?
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Doctor.name, Doctor.description, Doctor.unicode, 2, 2, 2, 1, 0, Doctor.color, headPosition, [headPosition], team, Doctor.rarity, removeCallback, id)
     this.specialName = 'Treat';
@@ -2564,6 +2651,7 @@ class Medic extends Piece {
   static unicode = "U+26D1";
   static color = "rgb(111, 247, 228)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Medic.name, Medic.description, Medic.unicode, 3, 2, 2, 2, 2, Medic.color, headPosition, [headPosition], team, Medic.rarity, removeCallback, id)
     this.specialName = 'Bandage';
@@ -2591,6 +2679,7 @@ class Paragon extends Piece {
   static unicode = "U+26E8";
   static color = "rgb(14, 202, 177)";
   static rarity = 5;//3?
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Paragon.name, Paragon.description, Paragon.unicode, 3, 3, 1, 2, 4, Paragon.color, headPosition, [headPosition], team, Paragon.rarity, removeCallback, id)
     this.specialName = 'Rally';
@@ -2618,6 +2707,7 @@ class Cupid extends Piece {
   static unicode = "U+1F47C";
   static color = "rgb(250, 250, 250)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Cupid.name, Cupid.description, Cupid.unicode, 1, 1, 3, 3, 0, Cupid.color, headPosition, [headPosition], team, Cupid.rarity, removeCallback, id)
     this.specialName = 'Charm'
@@ -2644,6 +2734,7 @@ class Oni extends Piece {
   static unicode = "U+1F479";
   static color = "rgb(70, 0, 0)";
   static rarity = 6;//6 target group
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Oni.name, Oni.description, Oni.unicode, 6, 2, 2, 5, 3, Oni.color, headPosition, [headPosition], team, Oni.rarity, removeCallback, id)
     this.specialName = 'Haunt';//Haunt
@@ -2685,6 +2776,7 @@ class Bug extends Piece {
   static unicode = "U+1F47E";
   static color = "rgb(4, 202, 129)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bug.name, Bug.description, Bug.unicode, 1, 5, 1, 2, 1, Bug.color, headPosition, [headPosition], team, Bug.rarity, removeCallback, id)
     this.specialName = 'Glitch'
@@ -2706,6 +2798,7 @@ class Cockroach extends Piece {
   static unicode = "U+1FAB3";
   static color = "#e09f79ff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Cockroach.name, Cockroach.description, Cockroach.unicode, 2, 6, 1, 2, 2, Cockroach.color, headPosition, [headPosition], team, Cockroach.rarity, removeCallback, id)
     this.immunities.diseased = true;
@@ -2730,6 +2823,7 @@ class Mosquito extends Piece {
   static unicode = "U+1F99F";
   static color = "#271f0dff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Mosquito.name, Mosquito.description, Mosquito.unicode, 2, 2, 1, 2, 0, Mosquito.color, headPosition, [headPosition], team, Mosquito.rarity, removeCallback, id)
     this.specialName = 'Bite';
@@ -2761,6 +2855,7 @@ class Scorpion extends Piece {
   static unicode = "U+1F982";
   static color = "#681f08ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Scorpion.name, Scorpion.description, Scorpion.unicode, 2, 2, 1, 2, 1, Scorpion.color, headPosition, [headPosition], team, Scorpion.rarity, removeCallback, id)
     this.specialName = 'Sting'
@@ -2786,6 +2881,7 @@ class Firebrand extends Piece {
   static unicode = "U+1F4DB";
   static color = "#ff0d0dff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Firebrand.name, Firebrand.description, Firebrand.unicode, 4, 3, 1, 3, 3, Firebrand.color, headPosition, [headPosition], team, Firebrand.rarity, removeCallback, id)
     this.specialName = 'Brand'
@@ -2824,6 +2920,7 @@ class Gman extends Piece {
   static unicode = "U+1F574";
   static color = "#000000ff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Gman.name, Gman.description, Gman.unicode, 6, 4, 3, 4, 1, Gman.color, headPosition, [headPosition], team, Gman.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -2874,6 +2971,7 @@ class Troll extends Piece {
   static unicode = "U+1F9CC";
   static color = "#740000ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Troll.name, Troll.description, Troll.unicode, 4, 1, 1, 3, 3, Troll.color, headPosition, [headPosition], team, Troll.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -2907,6 +3005,7 @@ class Ghost extends Piece {
   static unicode = "U+1F47B";
   static color = "#a1a1a1ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Ghost.name, Ghost.description, Ghost.unicode, 3, 2, 1, 2, 0, Ghost.color, headPosition, [headPosition], team, Ghost.rarity, removeCallback, id)
     //this.statuses.negative = true;
@@ -2980,6 +3079,7 @@ class Bee extends Piece {
   static unicode = "U+1F41D";
   static color = "#eeff00ff";
   static rarity = 1;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bee.name, Bee.description, Bee.unicode, 1, 2, 1, 3, 0, Bee.color, headPosition, [headPosition], team, Bee.rarity, removeCallback, id)
     this.specialName = 'Sting';
@@ -3003,6 +3103,7 @@ class Honeypot extends Piece {
   static unicode = "U+1F36F";
   static color = "#ffb20dff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Honeypot.name, Honeypot.description, Honeypot.unicode, 1, 0, 1, 0, 1, Honeypot.color, headPosition, [headPosition], team, Honeypot.rarity, removeCallback, id)
     this.specialName = 'Summon Bee'
@@ -3025,6 +3126,7 @@ class Decoy extends Piece {
   static unicode = "U+1FAB5";
   static color = "#96ff0dff";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Decoy.name, Decoy.description, Decoy.unicode, 1, 3, 3, 0, 2, Decoy.color, headPosition, [headPosition], team, Decoy.rarity, removeCallback, id)
     this.specialName = 'Substitute'
@@ -3082,6 +3184,7 @@ class Jellyfish extends Piece {
   static unicode = "U+1FABC";
   static color = "#0d8affff";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Jellyfish.name, Jellyfish.description, Jellyfish.unicode, 3, 1, 1, 4, 0, Jellyfish.color, headPosition, [headPosition], team, Jellyfish.rarity, removeCallback, id)
     this.specialName = 'Shock';
@@ -3107,6 +3210,7 @@ class Axe extends Piece {
   static unicode = "U+1FA93";
   static color = "#ff0d0dff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Axe.name, Axe.description, Axe.unicode, 4, 2, 2, 4, 2, Axe.color, headPosition, [headPosition], team, Axe.rarity, removeCallback, id)
     this.specialName = 'Chop';
@@ -3144,6 +3248,7 @@ class Boomerang extends Piece {
   static unicode = "U+1FA83";
   static color = "#ffcf4bff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Boomerang.name, Boomerang.description, Boomerang.unicode, 3, 3, 1, 2, 0, Boomerang.color, headPosition, [headPosition], team, Boomerang.rarity, removeCallback, id)
     this.targetType = 'piece';
@@ -3178,6 +3283,7 @@ class Stopwatch extends Piece {
   static unicode = "U+231A";//U+23F1";
   static color = "#ff5555";
   static rarity = 5;
+  static specialSound = slowSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Stopwatch.name, Stopwatch.description, Stopwatch.unicode, 4, 2, 1, 0, 0, Stopwatch.color, headPosition, [headPosition], team, Stopwatch.rarity, removeCallback, id)
     this.targetType = 'piece';
@@ -3208,6 +3314,7 @@ class Sol extends Piece {
   static unicode = "U+1F6F0";//🛰️
   static color = "#000000ff";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Sol.name, Sol.description, Sol.unicode, 2, 1, 7, 7, 1, Sol.color, headPosition, [headPosition], team, Sol.rarity, removeCallback, id)
     //special similar to cannon?
@@ -3234,6 +3341,7 @@ class Vampire extends Piece {
   static unicode = "U+1F9DB";
   static color = "#000000ff";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Vampire.name, Vampire.description, Vampire.unicode, 4, 3, 1, 3, 1, Vampire.color, headPosition, [headPosition], team, Vampire.rarity, removeCallback, id)
     this.hasNeutralSpecial = true;
@@ -3278,6 +3386,7 @@ class Centipede extends Piece {
   static unicode = "U+131A8";
   static color = "rgb(177, 115, 57)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Centipede.name, Centipede.description, Centipede.unicode, 7, 2, 1, 4, 2, Centipede.color, headPosition, [headPosition], team, Centipede.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -3314,6 +3423,7 @@ class UFO extends Piece {
   static unicode = "U+1F6F8";
   static color = "#000d47ff";
   static rarity = 5;//promote ro 6?
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(UFO.name, UFO.description, UFO.unicode, 4, 3, 3, 4, 2, UFO.color, headPosition, [headPosition], team, UFO.rarity, removeCallback, id)
     this.specialName = 'abduct'
@@ -3374,6 +3484,7 @@ class Saw extends Piece {
   static unicode = "U+1FA9A";
   static color = "#ffb20dff";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Saw.name, Saw.description, Saw.unicode, 2, 2, 1, 1, 1, Saw.color, headPosition, [headPosition], team, Saw.rarity, removeCallback, id)
     this.specialName = 'Hack'
@@ -3425,6 +3536,7 @@ class Lighthouse extends Piece {
   static unicode = "U+1F6A8";
   static color = "#000000ff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Lighthouse.name, Lighthouse.description, Lighthouse.unicode, 1, 0, 5, 0, 1, Lighthouse.color, headPosition, [headPosition], team, Lighthouse.rarity, removeCallback, id)
     this.specialName = 'Alarm';
@@ -3457,6 +3569,7 @@ class Torch extends Piece {
   static unicode = "U+1F526";
   static color = "#000000ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Torch.name, Torch.description, Torch.unicode, 2, 2, 4, 0, 0, Torch.color, headPosition, [headPosition], team, Torch.rarity, removeCallback, id)
     this.specialName = 'Shine';
@@ -3499,6 +3612,7 @@ class Camera extends Piece {
   static unicode = "U+1F4F8";
   static color = "#69c3f0ff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Camera.name, Camera.description, Camera.unicode, 4, 1, 3, 1, 0, Camera.color, headPosition, [headPosition], team, Camera.rarity, removeCallback, id)
     this.specialName = 'Flash';
@@ -3520,6 +3634,7 @@ class Drum extends Piece {
   static unicode = "U+1F941";
   static color = "rgb(46, 109, 185)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Drum.name, Drum.description, Drum.unicode, 1, 1, 4, 0, 0, Drum.color, headPosition, [headPosition], team, Drum.rarity, removeCallback, id)
     this.specialName = 'March';
@@ -3543,6 +3658,7 @@ class Shrike extends Piece {
   static unicode = "U+1F426";
   static color = "#bebebeff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Shrike.name, Shrike.description, Shrike.unicode, 2, 5, 1, 3, 2, Shrike.color, headPosition, [headPosition], team, Shrike.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -3578,6 +3694,7 @@ class Recurve extends Piece {
   static unicode = "U+1664";
   static color = "#06640fff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Recurve.name, Recurve.description, Recurve.unicode, 3, 3, 4, 3, 2, Recurve.color, headPosition, [headPosition], team, Recurve.rarity, removeCallback, id)
     this.specialName = 'Volley';
@@ -3602,6 +3719,7 @@ class Daemon extends Piece {
   static unicode = "U+1F47F";//smiling: U+1F608
   static color = "#4e105eff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Daemon.name, Daemon.description, Daemon.unicode, 4, 3, 2, 3, 2, Daemon.color, headPosition, [headPosition], team, Daemon.rarity, removeCallback, id)
     this.immunities.slowed = true;
@@ -3623,6 +3741,7 @@ class Archdaemon extends Piece {
   static unicode = "U+1F608"
   static color = "rgb(10, 1, 0)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Archdaemon.name, Archdaemon.description, Archdaemon.unicode, 4, 3, 3, 4, 3, Archdaemon.color, headPosition, [headPosition], team, Archdaemon.rarity, removeCallback, id)
     this.specialName = 'Chug'
@@ -3645,6 +3764,7 @@ class Vulture extends Piece {
   static unicode = "U+13150";
   static color = "rgb(94, 28, 16)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Vulture.name, Vulture.description, Vulture.unicode, 4, 3, 2, 3, 2, Vulture.color, headPosition, [headPosition], team, Vulture.rarity, removeCallback, id)
     this.specialName = 'Carrion';
@@ -3661,13 +3781,12 @@ class Vulture extends Piece {
 
 class Rex extends Piece {
   static iconID = 160;
-
-
   static name = "T-Rex";
   static description = "A tough, large program with high attack. It's special attack deals double damage to pieces that have just moved.";
   static unicode = "U+1F996";
   static color = "rgb(6, 15, 4)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Rex.name, Rex.description, Rex.unicode, 6, 3, 2, 5, 3, Rex.color, headPosition, [headPosition], team, Rex.rarity, removeCallback, id)
     this.specialName = 'I see you'
@@ -3686,8 +3805,6 @@ class Rex extends Piece {
 
 class Diplodocus extends Piece {
   static iconID = 91;
-
-
   static name = "Diplodocus";
   static description = "A very large program with a large range";
   static unicode = "U+1F995";
@@ -3700,8 +3817,6 @@ class Diplodocus extends Piece {
 
 class Hedgehog extends Piece {
   static iconID = 27;
-
-
   static name = "Hedgehog";
   static description = "A program that always retaliates when attacked";
   static unicode = "U+1F994";
@@ -3720,6 +3835,7 @@ class Peacock extends Piece {
   static unicode = "U+1F99A";
   static color = "#70defaff";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Peacock.name, Peacock.description, Peacock.unicode, 3, 2, 2, 3, 1, Peacock.color, headPosition, [headPosition], team, Peacock.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -3741,6 +3857,7 @@ class Dog extends Piece {
   static unicode = "U+1F415";
   static color = "#b98003ff";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Dog.name, Dog.description, Dog.unicode, 3, 3, 1, 2, 0, Dog.color, headPosition, [headPosition], team, Dog.rarity, removeCallback, id)
     this.targetType = 'group'
@@ -3764,13 +3881,12 @@ class Dog extends Piece {
 
 class Wolf extends Piece {
   static iconID = 118;
-
-
   static name = "Wolf";
   static description = "A short range program that can expose other programs, making them unable to hide";
   static unicode = "U+1F43A";
   static color = "#313131ff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Wolf.name, Wolf.description, Wolf.unicode, 3, 3, 2, 4, 1, Wolf.color, headPosition, [headPosition], team, Wolf.rarity, removeCallback, id)
     this.targetType = 'group'
@@ -3799,6 +3915,7 @@ class Bull extends Piece {
   static unicode = "U+1F402";
   static color = "#be4414ff";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bull.name, Bull.description, Bull.unicode, 3, 0, 2, 2, 1, Bull.color, headPosition, [headPosition], team, Bull.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Charge';
@@ -3836,6 +3953,7 @@ class Buffalo extends Piece {
   static unicode = "U+1F403"
   static color = "rgb(10, 12, 143)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Buffalo.name, Buffalo.description, Buffalo.unicode, 4, 1, 2, 3, 1, Buffalo.color, headPosition, [headPosition], team, Buffalo.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Charge';
@@ -3873,6 +3991,7 @@ class Bison extends Piece {
   static unicode = "U+1F9AC";
   static color = "rgb(0, 39, 10)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bison.name, Bison.description, Bison.unicode, 5, 1, 3, 4, 3, Bison.color, headPosition, [headPosition], team, Bison.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Charge';
@@ -3910,6 +4029,7 @@ class Rhino extends Piece {
   static unicode = "U+1F98F";
   static color = "#c7ac53ff";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Rhino.name, Rhino.description, Rhino.unicode, 5, 2, 3, 4, 4, Rhino.color, headPosition, [headPosition], team, Rhino.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Charge';
@@ -3943,13 +4063,12 @@ class Rhino extends Piece {
 
 class Hippo extends Piece {
   static iconID = 133;
-
-
   static name = "Hippo";
   static description = "A tough program that can charge, damaging targets in a staight line and moving forward until stopped";
   static unicode = "U+1F99B";
   static color = "rgb(97, 78, 66)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Hippo.name, Hippo.description, Hippo.unicode, 5, 1, 2, 4, 3, Hippo.color, headPosition, [headPosition], team, Hippo.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Charge';
@@ -3998,6 +4117,7 @@ class Gecko extends Piece {
   static unicode = "U+1F98E";
   static color = "rgb(167, 255, 218)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Gecko.name, Gecko.description, Gecko.unicode, 2, 3, 1, 2, 0, Gecko.color, headPosition, [headPosition], team, Gecko.rarity, removeCallback, id)
     this.specialName = 'Shed Tail'
@@ -4020,6 +4140,7 @@ class Yoyo extends Piece {
   static unicode = "U+1FA80";
   static color = "rgb(247, 232, 68)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Yoyo.name, Yoyo.description, Yoyo.unicode, 5, 3, 3, 2, 0, Yoyo.color, headPosition, [headPosition], team, Yoyo.rarity, removeCallback, id)//horse carousel atm //cane: "U+1F9AF"
     this.specialName = 'Yo';
@@ -4051,13 +4172,12 @@ class Yoyo extends Piece {
 //EXTRATERRESTRIAL ALIEN, U+1F47D confuse
 class Alien extends Piece {
   static iconID = 82;
-
-
   static name = "Alien";
   static description = "A program that can confuse all enemies in range";
   static unicode = "U+1F47D";
   static color = "rgb(130, 46, 131)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Alien.name, Alien.description, Alien.unicode, 2, 2, 3, 3, 1, Alien.color, headPosition, [headPosition], team, Alien.rarity, removeCallback, id)
     this.specialName = 'Bluebeam';
@@ -4084,6 +4204,7 @@ class Lightning extends Piece {
   static unicode = "U+1F50C";//U+26A1";// ELECTRIC PLUG, U+1F50C
   static color = "rgb(44, 125, 255)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Lightning.name, Lightning.description, Lightning.unicode, 3, 2, 2, 0, 0, Lightning.color, headPosition, [headPosition], team, Lightning.rarity, removeCallback, id)
     this.specialName = 'Stim'
@@ -4100,13 +4221,12 @@ class Lightning extends Piece {
 
 class Leopard extends Piece {
   static iconID = 96;
-
-
   static name = "Leopard";
   static description = "A fast program that can pounce to move to a target, deal damage, and reduce it's moves by 1.";
   static unicode = "U+1F406";
   static color = "rgb(189, 136, 75)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Leopard.name, Leopard.description, Leopard.unicode, 3, 4, 1, 3, 1, Leopard.color, headPosition, [headPosition], team, Leopard.rarity, removeCallback, id)
     this.specialName = 'Pounce';
@@ -4139,13 +4259,12 @@ class Leopard extends Piece {
 }
 class Tiger extends Piece {
   static iconID = 114;
-
-
   static name = "Tiger";
   static description = "A program that can pounce to move to a target, deal damage, and reduce it's moves by 1.";
   static unicode = "U+1F405";
   static color = "rgb(85, 163, 11)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Tiger.name, Tiger.description, Tiger.unicode, 4, 3, 2, 4, 2, Tiger.color, headPosition, [headPosition], team, Tiger.rarity, removeCallback, id)
     this.specialName = 'Pounce';
@@ -4179,13 +4298,12 @@ class Tiger extends Piece {
 
 class Lion extends Piece {
   static iconID = 134;
-
-
   static name = "Lion";
   static description = "A powerful program that can pounce to move to a target, deal damage, and reduce it's moves by 1.";
   static unicode = "U+1F981";
   static color = "rgb(176, 132, 50)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Lion.name, Lion.description, Lion.unicode, 4, 2, 2, 6, 3, Lion.color, headPosition, [headPosition], team, Lion.rarity, removeCallback, id)
     this.specialName = 'Pounce';
@@ -4219,13 +4337,12 @@ class Lion extends Piece {
 
 class Bear extends Piece {
   static iconID = 150;
-
-
   static name = "Grizzly";
   static description = "A slow, powerful program that can maul to move to a target, deal damage, and reduce it's moves by 2.";
   static unicode = "U+1F43B";
   static color = "rgb(1, 101, 8)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bear.name, Bear.description, Bear.unicode, 5, 1, 2, 7, 3, Bear.color, headPosition, [headPosition], team, Bear.rarity, removeCallback, id)
     this.specialName = 'Maul';
@@ -4259,8 +4376,6 @@ class Bear extends Piece {
 
 class Zebra extends Piece {
   static iconID = 119;
-
-
   static name = "Zebra";
   static description = "A fast program with a powerful kick";
   static unicode = "U+1F993";
@@ -4273,8 +4388,6 @@ class Zebra extends Piece {
 
 class Giraffe extends Piece {
   static iconID = 132;
-
-
   static name = "Giraffe";
   static description = "A large and fast program with a powerful kick";
   static unicode = "U+1F992";
@@ -4293,6 +4406,7 @@ class Scarab extends Piece {
   static unicode = "U+131A3";
   static color = "rgb(116, 77, 33)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Scarab.name, Scarab.description, Scarab.unicode, 2, 2, 1, 3, 2, Scarab.color, headPosition, [headPosition], team, Scarab.rarity, removeCallback, id)
     this.specialName = 'Roll'
@@ -4313,6 +4427,7 @@ class Orangutan extends Piece {//demote
   static unicode = "U+1F9A7";
   static color = "rgb(118, 177, 0)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Orangutan.name, Orangutan.description, Orangutan.unicode, 3, 2, 1, 4, 2, Orangutan.color, headPosition, [headPosition], team, Orangutan.rarity, removeCallback, id)
     this.specialName = 'Pummel'
@@ -4333,6 +4448,7 @@ class Gorilla extends Piece {//demote
   static unicode = "U+1F98D";
   static color = "rgb(68, 97, 10)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Gorilla.name, Gorilla.description, Gorilla.unicode, 4, 3, 1, 5, 3, Gorilla.color, headPosition, [headPosition], team, Gorilla.rarity, removeCallback, id)
     this.specialName = 'Pummel'
@@ -4355,6 +4471,7 @@ class Octopus extends Piece {
   static unicode = "U+1F419";
   static color = "rgb(19, 70, 236)";
   static rarity = 3;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Octopus.name, Octopus.description, Octopus.unicode, 4, 3, 1, 2, 0, Octopus.color, headPosition, [headPosition], team, Octopus.rarity, removeCallback, id)
     this.specialName = 'Morph'
@@ -4386,6 +4503,7 @@ export class Frond extends Piece {
   static unicode = "U+1FAB4";
   static color = "rgb(241, 223, 202)";
   static rarity = 2;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Frond.name, Frond.description, Frond.unicode, 1, 0, 0, 0, 0, Frond.color, headPosition, [headPosition], team, Frond.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4408,6 +4526,7 @@ class Coat extends Piece {
   static unicode = "U+1F9E5";
   static color = "rgb(34, 34, 34)";
   static rarity = 5;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Coat.name, Coat.description, Coat.unicode, 1, 1, 0, 0, 0, Coat.color, headPosition, [headPosition], team, Coat.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4436,6 +4555,7 @@ class Unicorn extends Piece {
   static unicode = "U+1F984";
   static color = "rgb(250, 200, 255)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Unicorn.name, Unicorn.description, Unicorn.unicode, 2, 4, 3, 5, 3, Unicorn.color, headPosition, [headPosition], team, Unicorn.rarity, removeCallback, id)
     this.statuses.hidden = true;
@@ -4489,6 +4609,7 @@ class Teargas extends Piece {
   static unicode = "U+1F4A8";
   static color = "rgb(80, 91, 91)";
   static rarity = 4;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Teargas.name, Teargas.description, Teargas.unicode, 3, 2, 0, 0, 0, Teargas.color, headPosition, [headPosition], team, Teargas.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4513,6 +4634,7 @@ class Poop extends Piece {
   static unicode = "U+1F4A9";
   static color = "rgb(166, 111, 29)";
   static rarity = 4;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Poop.name, Poop.description, Poop.unicode, 3, 2, 0, 0, 0, Poop.color, headPosition, [headPosition], team, Poop.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4534,6 +4656,7 @@ class Firework extends Piece {
   static unicode = "U+1F386";
   static color = "rgb(0, 0, 0)";
   static rarity = 5;
+  static specialSound = trapSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Firework.name, Firework.description, Firework.unicode, 2, 3, 0, 0, 0, Firework.color, headPosition, [headPosition], team, Firework.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4556,6 +4679,7 @@ class Banner extends Piece {
   static unicode = "U+1F6A9";//BLACK PENNANT, U+1F3F2 //WAVING BLACK FLAG, U+1F3F4
   static color = "rgb(118, 255, 230)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Banner.name, Banner.description, Banner.unicode, 1, 0, 2, 1, 0, Banner.color, headPosition, [headPosition], team, Banner.rarity, removeCallback, id)
     this.specialName = 'Rally';
@@ -4581,6 +4705,7 @@ class Tradie extends Piece {
   static unicode = "U+1F477";
   static color = "rgb(160, 140, 107)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Tradie.name, Tradie.description, Tradie.unicode, 1, 1, 1, 2, 1, Tradie.color, headPosition, [headPosition], team, Tradie.rarity, removeCallback, id)
     this.specialName = 'Construct';
@@ -4602,6 +4727,7 @@ class Super extends Piece {
   static unicode = "U+1F9B8";
   static color = "rgb(91, 200, 251)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Super.name, Super.description, Super.unicode, 2, 5, 2, 4, 4, Super.color, headPosition, [headPosition], team, Super.rarity, removeCallback, id)
     this.specialName = 'Laser';
@@ -4627,6 +4753,7 @@ class Dolls extends Piece {//demote
   static unicode = " U+1FA86";
   static color = "rgb(182, 29, 9)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Dolls.name, Dolls.description, Dolls.unicode, 5, 1, 1, 3, 5, Dolls.color, headPosition, [headPosition], team, Dolls.rarity, removeCallback, id)
     this.specialName = 'Birth';
@@ -4667,6 +4794,7 @@ class Parrot extends Piece {
   static unicode = "U+1F99C";//"U+1F431";
   static color = "#64edff";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Parrot.name, Parrot.description, Parrot.unicode, 1, 3, 3, 0, 0, Parrot.color, headPosition, [headPosition], team, Parrot.rarity, removeCallback, id)
     this.targetType = 'piece';
@@ -4692,6 +4820,7 @@ class Zombie extends Piece {
   static unicode = "U+1F9DF";
   static color = "rgb(8, 61, 24)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Zombie.name, Zombie.description, Zombie.unicode, 2, 2, 1, 3, 0, Zombie.color, headPosition, [headPosition], team, Zombie.rarity, removeCallback, id)
     this.specialName = 'Brains';
@@ -4738,6 +4867,7 @@ class Lich extends Piece {
   static unicode = "U+1F480";
   static color = "rgb(32, 32, 32)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Lich.name, Lich.description, Lich.unicode, 4, 2, 3, 5, 3, Lich.color, headPosition, [headPosition], team, Lich.rarity, removeCallback, id)
     this.specialName = 'Raise Dead';
@@ -4760,6 +4890,7 @@ class Harp extends Piece {
   static unicode = "U+1FA89";
   static color = "rgb(236, 236, 236)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Harp.name, Harp.description, Harp.unicode, 1, 1, 4, 0, 0, Harp.color, headPosition, [headPosition], team, Harp.rarity, removeCallback, id)
     this.specialName = 'Soothe';
@@ -4784,6 +4915,7 @@ class Pentagram extends Piece {
   static unicode = "U+26E4";
   static color = "rgb(126, 0, 0)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Pentagram.name, Pentagram.description, Pentagram.unicode, 1, 0, 2, 0, 3, Pentagram.color, headPosition, [headPosition], team, Pentagram.rarity, removeCallback, id)
     this.specialName = 'Summon';
@@ -4806,6 +4938,7 @@ class Camel extends Piece {//not working
   static unicode = "U+1F42B";//add to srpitesheet
   static color = "rgb(248, 222, 148)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Camel.name, Camel.description, Camel.unicode, 4, 2, 1, 2, 0, Camel.color, headPosition, [headPosition], team, Camel.rarity, removeCallback, id)
     this.specialName = 'Endurance';
@@ -4829,6 +4962,7 @@ class Scissors extends Piece {
   static unicode = "U+2702";//add to spritesheet
   static color = "rgb(253, 244, 201)";
   static rarity = 1;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Scissors.name, Scissors.description, Scissors.unicode, 2, 2, 1, 1, 0, Scissors.color, headPosition, [headPosition], team, Scissors.rarity, removeCallback, id)
     this.specialName = 'Snip'
@@ -4855,6 +4989,7 @@ class Fish extends Piece {
   static unicode = "U+1F41F";//add to spritesheet
   static color = "rgb(0, 71, 179)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Fish.name, Fish.description, Fish.unicode, 3, 4, 1, 1, 0, Fish.color, headPosition, [headPosition], team, Fish.rarity, removeCallback, id);
     this.specialName = 'Swim'
@@ -4875,6 +5010,7 @@ class Television extends Piece {
   static unicode = "U+1F4FA";//add to spritesheet
   static color = "rgb(119, 124, 126)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Television.name, Television.description, Television.unicode, 1, 0, 4, 2, 3, Television.color, headPosition, [headPosition], team, Television.rarity, removeCallback, id)
     this.targetType = 'group';//piece';// 'group'
@@ -4909,6 +5045,7 @@ class Swan extends Piece {
   static unicode = "U+1F9A2";
   static color = "rgb(110, 187, 218)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Swan.name, Swan.description, Swan.unicode, 3, 4, 1, 4, 0, Swan.color, headPosition, [headPosition], team, Swan.rarity, removeCallback, id)
     this.targetType = 'piece'
@@ -4930,6 +5067,7 @@ class FishingPole extends Piece {
   static unicode = "U+1F3A3";
   static color = "rgb(207, 247, 255)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(FishingPole.name, FishingPole.description, FishingPole.unicode, 8, 6, 1, 2, 0, FishingPole.color, headPosition, [headPosition], team, FishingPole.rarity, removeCallback, id)
     this.targetType = 'piece';
@@ -4972,6 +5110,7 @@ class Hat extends Piece {
   static unicode = "U+1F3A9";
   static color = "rgb(37, 6, 45)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Hat.name, Hat.description, Hat.unicode, 1, 1, 3, 1, 1, Hat.color, headPosition, [headPosition], team, Hat.rarity, removeCallback, id)
     this.specialName = 'Hat Trick';
@@ -5004,6 +5143,7 @@ class Coach extends Piece {
   static unicode = "U+1F4E3";
   static color = "rgb(59, 72, 255)";
   static rarity = 4;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Coach.name, Coach.description, Coach.unicode, 2, 2, 3, 1, 0, Coach.color, headPosition, [headPosition], team, Coach.rarity, removeCallback, id)
     this.specialName = 'Pep Talk';
@@ -5029,6 +5169,7 @@ class Bugle extends Piece {
   static unicode = "U+1F4EF";//BLACK PENNANT, U+1F3F2 //WAVING BLACK FLAG, U+1F3F4
   static color = "rgb(127, 0, 78)";
   static rarity = 5;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Bugle.name, Bugle.description, Bugle.unicode, 2, 1, 3, 1, 0, Bugle.color, headPosition, [headPosition], team, Bugle.rarity, removeCallback, id)
     this.specialName = 'Muster';
@@ -5056,6 +5197,7 @@ class Scout extends Piece {
   static unicode = "U+269C";
   static color = "rgb(87, 130, 54)";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Scout.name, Scout.description, Scout.unicode, 2, 4, 3, 1, 0, Scout.color, headPosition, [headPosition], team, Scout.rarity, removeCallback, id)
     this.specialName = 'Report';
@@ -5084,6 +5226,7 @@ class Hamster extends Piece {
   static unicode = "U+1F439";
   static color = "rgb(218, 207, 155)";
   static rarity = 2;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Hamster.name, Hamster.description, Hamster.unicode, 2, 3, 1, 0, 0, Hamster.color, headPosition, [headPosition], team, Hamster.rarity, removeCallback, id)
     this.specialName = 'Cheeky'
@@ -5167,6 +5310,7 @@ class Locust extends Piece {
   static unicode = "U+1F997";
   static color = "#fefea1";
   static rarity = 6;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Locust.name, Locust.description, Locust.unicode, 1, 3, 2, 2, 1, Locust.color, headPosition, [headPosition], team, Locust.rarity, removeCallback, id)
     this.targetType = 'placeAndPieces'
@@ -5247,6 +5391,7 @@ export class Blackwall extends Piece {
   static unicode = "U+2B1B";
   static color = "rgb(126, 0, 0)";
   static rarity = 7;
+  static specialSound = useSpecialSoundUrl;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Blackwall.name, Blackwall.description, Blackwall.unicode, 16, 4, 0, 0, 10, Blackwall.color, headPosition, [headPosition], team, Blackwall.rarity, removeCallback, id)
     this.statuses.hidden = true;

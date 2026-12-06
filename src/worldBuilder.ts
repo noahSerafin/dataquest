@@ -734,12 +734,12 @@ export function processSpawnPoints(
         const difficultyMatched = companyPieces.filter(EnemyClass => {
           if (!EnemyClass || (!isEndless && EnemyClass.name === "Nuke")) return false;//allow nukes in endless mode
           if (isEndless) return true;
-          const temp = new EnemyClass(piece.headPosition, 'enemy');
+          const temp = new EnemyClass({ x: -1, y: -1 }, 'enemy');
           return temp.rarity >= min && temp.rarity <= max;
         });
 
         let pool = difficultyMatched.filter(EnemyClass => {
-          const temp = new EnemyClass(piece.headPosition, 'enemy');
+          const temp = new EnemyClass({ x: -1, y: -1 }, 'enemy');
           return temp.maxSize >= spawnSize;
         });
 

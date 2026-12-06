@@ -3,15 +3,24 @@ Shield - Blockade
 Aegis - Parry
 Greatshield - Testudo
 
-Paragon - Rally
-Fairy - Bless
-Doctor - Treat
-Field Medic - Bandage
-
 Dagger - Assasinate
 Arms - Assault
 Fencer - En garde
 Lance - Charge
+
+Highwayman - Steal
+Tengu - Curse
+
+Stopwatch - Time Out
+Bug - Glitch
+Daemon - Chug
+Arch Daemon - Chug
+Oni - Haunt
+
+Paragon - Rally
+Fairy - Bless
+Doctor - Treat
+Field Medic - Bandage
 
 Acorn - Grow
 Oak - Seed
@@ -23,15 +32,6 @@ Tank - Fire
 Dynamite - Boom
 Bomb - Boom
 Archer - Volley
-
-Highwayman - Steal
-Tengu - Curse
-
-Stopwatch - Time Out
-Bug - Glitch
-Daemon - Chug
-Arch Daemon - Chug
-Oni - Haunt
 
 Elephant - Trample
 Mammoth - Trample2.0

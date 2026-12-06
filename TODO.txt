@@ -49,17 +49,13 @@ NEXT
 add an extra step to campaignTutorial for placing extra pieces
 Make clippy messages use formatted description
 add prev-skip btns to music
-Quick match mode - 
-    decide onRoundStartAdmins purpose: tirgger on second turn? (after placing)
-    make different teams pieces more obvious - thicker border? Use negative filter?
 preview modal slide in
 sound effects
-    crunch/bite for blueprint target items
-    dropping coins for money loss
+    items - crunch/bite for blueprint target items
+    player - dropping coins for money loss
     list from piece special moves
 
 BUGS -
--taxman has no effect
 -preview text in messaging system showing "<span etc..
 -fix no fun allowed boss
 format text in item descriptions

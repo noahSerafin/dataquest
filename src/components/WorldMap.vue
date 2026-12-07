@@ -410,18 +410,20 @@ const connections = computed(() => {
             else if (isSplitPath) {
                 const ds = Math.min(absDx, absDy) * 0.1;
                 // Vertical segment is at xb. It must not be within 25px of any other node's center.
-                // The nodes we care about are those between y1 and y2.
-                let xb = x1 + dxTotal / 2;
+                // When starting from a hidden middle node, keep the starting horizontal shorter than
+                // the upper one so it doesn't cross over another hidden middle node on the same row.
+                let xb = x1 + dxTotal * (node.hiddenUntilVisited ? 0.4 : 0.5);
 
                 const otherNodes = Object.keys(positions).filter(id => id !== node.id && id !== nextId);
                 const minY = Math.min(y1, y2);
                 const maxY = Math.max(y1, y2);
 
                 // We only care about nodes that are vertically "in the way" of the vertical line
+                // (including sibling hidden nodes on the same row as the start/end)
                 const nodesInWay = otherNodes.filter(id => {
                     const pos = positions[id];
                     const nodeY = pos.y + 20; // center y 
-                    return nodeY > minY && nodeY < maxY;
+                    return nodeY >= minY - 10 && nodeY <= maxY + 10;
                 });
 
                 // Function to check if xb is safe
@@ -439,7 +441,7 @@ const connections = computed(() => {
                     const maxXLimit = Math.max(x1, x2) - ds;
 
                     // Try shifting in increments of 5px
-                    for (let offset = 5; offset < absDx / 2; offset += 5) {
+                    for (let offset = 5; offset < absDx; offset += 5) {
                         if (xb + offset <= maxXLimit && isSafe(xb + offset)) {
                             xb += offset;
                             break;

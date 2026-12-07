@@ -4640,7 +4640,7 @@ class Dolls extends Piece {//demote
     newDoll.moves = this.moves + 1;
     newDoll.range = this.range;
     newDoll.attack = this.attack;
-    newDoll.defence = Math.max(0, this.defence - 1);
+    newDoll.defence = Math.max(0, this.getStat('defence') - 1);
     newDoll.defenceRemaining = this.getStat('defence') - 1;
     newDoll.statModifiers = { ...this.statModifiers };//this copies modifiers
     //newTrojan.addModifier({moves: 2})
@@ -4654,6 +4654,8 @@ class Dolls extends Piece {//demote
     newDoll.extraUnicode = this.extraUnicode;
     newDoll.hybridIconID = this.hybridIconID;
     this.defence = 1;
+    delete this.statModifiers.defence;
+    delete this.tempStatModifiers.defence;
     this.defenceRemaining = 1;
     activePieces.push(newDoll);
     this.actions--

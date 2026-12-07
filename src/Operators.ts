@@ -1,5 +1,5 @@
 import type { OS } from "./types";
-import { Voucher, Mushroom, Garlic, Meat, Genie, Pandora, Update2, Dupe, Jar, Iron, Pray, Pin, Bed, Pepper } from "./Items";
+import { Voucher, Mushroom, Garlic, Meat, Genie, Pandora, Update2, Dupe, Jar, Iron, Pray, Pin, Bed, Pepper, Juice } from "./Items";
 import { Abacus, Bank, Bubble, Cheese, Chemistry, Crystal, PetriDish, Seed, Volatile, Clippy, Notepad, StoneAge, Rune, OffRoader, AdminMap, Compass, Backdoor, Miner, Copier, Cherries, Sneakers, Palette, Hermes, Dove, LLM, Rainbow, Convenience, Toolbox, Schoolbag, Brain } from "./AdminPrograms";
 import { createDefaultStatuses } from "./types";
 
@@ -436,7 +436,7 @@ const Window: OS = {//knife //shield //snail
     memory: 6,
     adminSlots: 5,
     blueprints: [scissors, snail, tp],
-    items: [new Mushroom, new Iron, new Pepper],
+    items: [new Juice, new Mushroom, new Iron, new Pepper],
     admins: [new Notepad],
     lives: 2,
     description: 'Limited memory. Starts with some basic programs and upgrade items.'

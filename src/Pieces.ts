@@ -941,7 +941,7 @@ class Pitfall extends Piece {
   static description = "A trap program that loads hidden and freezes programs that pass over it";
   static unicode = "U+1F573";
   static color = "#5d3900";
-  static rarity = 3;
+  static rarity = 4;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Pitfall.name, Pitfall.description, Pitfall.unicode, 6, 1, 0, 0, 0, Pitfall.color, headPosition, [headPosition], team, Pitfall.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -2544,7 +2544,7 @@ class Doctor extends Piece {
   }
   static harmfulStatuses = ['diseased', 'slowed', 'blinded', 'burning', 'poisoned', 'frozen', 'charmed', 'confused', 'disarmed']
   async special(targetPiece: Piece): Promise<void> {
-    if (targetPiece.team === this.team) {
+    if (targetPiece.team === this.team && targetPiece.id !== this.id) {
       for (const key of Doctor.harmfulStatuses) {
         targetPiece.statuses[key] = false;
       }
@@ -2881,6 +2881,7 @@ class Troll extends Piece {
     this.appliesStatuses = ['confused'];
   }
   async special(targetPiece: Piece): Promise<void> {
+    targetPiece.takeDamage(this.getStat('attack')); 
     if (!targetPiece.immunities.confused) {
       targetPiece.statuses.confused = true;
     }
@@ -4407,7 +4408,7 @@ class Coat extends Piece {
   static description = "A hidden trap program that will flip the team of whatever passes over it, removing itself.";
   static unicode = "U+1F9E5";
   static color = "rgb(34, 34, 34)";
-  static rarity = 5;
+  static rarity = 6;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Coat.name, Coat.description, Coat.unicode, 1, 1, 0, 0, 0, Coat.color, headPosition, [headPosition], team, Coat.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4512,7 +4513,7 @@ class Poop extends Piece {
   static description = "A hidden trap program that spreads disease to whatever passes over it, removing itself.";
   static unicode = "U+1F4A9";
   static color = "rgb(166, 111, 29)";
-  static rarity = 4;
+  static rarity = 3;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Poop.name, Poop.description, Poop.unicode, 3, 2, 0, 0, 0, Poop.color, headPosition, [headPosition], team, Poop.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -4533,7 +4534,7 @@ class Firework extends Piece {
   static description = "A hidden trap program applies burning to whatever passes over it, removing itself.";
   static unicode = "U+1F386";
   static color = "rgb(0, 0, 0)";
-  static rarity = 5;
+  static rarity = 4;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Firework.name, Firework.description, Firework.unicode, 2, 3, 0, 0, 0, Firework.color, headPosition, [headPosition], team, Firework.rarity, removeCallback, id)
     this.targetType = 'trapPiece';
@@ -5087,7 +5088,7 @@ class Hamster extends Piece {
   static color = "rgb(218, 207, 155)";
   static rarity = 2;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
-    super(Hamster.name, Hamster.description, Hamster.unicode, 2, 3, 1, 0, 0, Hamster.color, headPosition, [headPosition], team, Hamster.rarity, removeCallback, id)
+    super(Hamster.name, Hamster.description, Hamster.unicode, 2, 3, 1, 1, 0, Hamster.color, headPosition, [headPosition], team, Hamster.rarity, removeCallback, id)
     this.specialName = 'Cheeky'
     this.targetType = 'placeAndPieces'
   }
@@ -5165,10 +5166,10 @@ class Hamster extends Piece {
 class Locust extends Piece {
   static iconID = 57;
   static name = "Locust";
-  static description = "A fast program that can consume other's tiles to create copies of itself, and replenish it's moves remaining";
+  static description = "A fast program that can consume other's tiles to create copies of itself and replenish it's moves remaining";
   static unicode = "U+1F997";
   static color = "#fefea1";
-  static rarity = 6;
+  static rarity = 5;
   constructor(headPosition: Coordinate, team: string, removeCallback?: (piece: Piece) => void, id?: string) {
     super(Locust.name, Locust.description, Locust.unicode, 1, 3, 2, 2, 1, Locust.color, headPosition, [headPosition], team, Locust.rarity, removeCallback, id)
     this.targetType = 'placeAndPieces'
@@ -5263,7 +5264,7 @@ export class Blackwall extends Piece {
   }
 }
 
-export const allPieces = [Ant, Banana, Bee, Egg, Knife, Potato, Rat, Scissors, Shield, Sling, Snail, TP, Acorn, Aegis, Banner, Beetle, Bow, Bull, Camel, Chick, Chicken, Dagger, Decoy, Dog, Fence, Fish, Frond, Doctor, Gecko, Guard, Hamster, Hedgehog, Jellyfish, Larva, Lance, Tree, Flute, Rooster, Saw, Snake, Tar, Germ, Watchman, Web, Yarn, Yoyo, Boomerang, Bug, Buffalo, Camera, Coconut, Donkey, Drum, Dynamite, Elephant, Fencer, Gate, Ghost, Highwayman, Honeypot, Ink, Hopper, LabRat, LadyBeetle, Magnet, Medic, Mosquito, Ninja, Octopus, Officer, Paladin, Wasp, Pawn, Peacock, Pitfall, SAM, Scorpion, Turtle, Spider, Stonewall, Tengu, Torch, Trap, Trojan, Troll, Vice, Vulture, Alien, Arms, Axe, Bison, Cannon, Lightning, Coach, Croc, Daemon, Diplodocus, Eagle, Firewall, Golem, Leopard, Lighthouse, Mammoth, Mine, Nerf, Oil, Palm, Parrot, Poop, Puffer, Rabbit, Cockroach, Scarab, Shark, Soldier, Squid, Swan, FishingPole, Teargas, Tiger, Tradie, Bat, Wizard, Wolf, Zebra, Archdaemon, Recurve, Bomb, Bugle, Centipede, Copycat, Cupid, Dataworm, Dragon, Fairy, Firebrand, Firework, Gman, Giraffe, Hippo, Lion, Lovebomb, Harp, Orangutan, Paragon, Pentagram, Rhino, Shovel, Shrike, Snowman, Stopwatch, Tank, Hat, Coat, UFO, Zombie, Cryptid, Vampire, Greatshield, Bear, Helicopter, Gorilla, Lich, Locust, Dolls, Nuke, Oni, Scout, Sol, Sponge, Super, Rex, Television, Unicorn]; //100 +2 (web, ink)
+export const allPieces = [Ant, Banana, Bee, Egg, Knife, Potato, Rat, Scissors, Shield, Sling, Snail, TP, Acorn, Aegis, Banner, Beetle, Bow, Bull, Camel, Chick, Chicken, Dagger, Decoy, Dog, Fence, Fish, Frond, Doctor, Gecko, Guard, Hamster, Hedgehog, Jellyfish, Larva, Lance, Tree, Flute, Rooster, Saw, Snake, Tar, Germ, Watchman, Web, Yarn, Yoyo, Boomerang, Bug, Buffalo, Camera, Coconut, Donkey, Drum, Dynamite, Elephant, Fencer, Gate, Ghost, Highwayman, Honeypot, Ink, Hopper, LabRat, LadyBeetle, Magnet, Medic, Mosquito, Ninja, Octopus, Officer, Paladin, Wasp, Pawn, Peacock, Poop, SAM, Scorpion, Turtle, Spider, Stonewall, Tengu, Torch, Trap, Trojan, Troll, Vice, Vulture, Alien, Arms, Axe, Bison, Cannon, Lightning, Coach, Croc, Daemon, Diplodocus, Eagle, Firewall, Firework, Golem, Leopard, Lighthouse, Mammoth, Mine, Nerf, Oil, Palm, Parrot, Pitfall, Puffer, Rabbit, Cockroach, Scarab, Shark, Soldier, Squid, Swan, FishingPole, Teargas, Tiger, Tradie, Bat, Wizard, Wolf, Zebra, Archdaemon, Recurve, Bomb, Bugle, Centipede, Copycat, Cupid, Dataworm, Dragon, Fairy, Firebrand, Gman, Giraffe, Hippo, Lion, Locust, Lovebomb, Harp, Orangutan, Paragon, Pentagram, Rhino, Shovel, Shrike, Snowman, Stopwatch, Tank, Hat, UFO, Zombie, Cryptid, Vampire, Greatshield, Bear, Helicopter, Gorilla, Lich, Dolls, Nuke, Oni, Scout, Sol, Sponge, Super, Rex, Television, Coat, Unicorn]; //100 +2 (web, ink)
 
 //companies
 /*

@@ -43,7 +43,7 @@ const ambientAudio = new Audio(ambienceUrl);
 ambientAudio.loop = true;
 ambientAudio.volume = 0;
 
-const isMusicEnabled = ref(false);
+const isMusicEnabled = ref(true);
 
 backgroundAudio.addEventListener('ended', () => {
   currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
@@ -1647,7 +1647,7 @@ async function handleProceed() {
   };
   const currentBossAdmins = [...bossAdmins.value];
   for (const admin of currentBossAdmins) {
-    if (admin.onRoundEnd) admin.onRoundEnd(bossAdmins.value);
+    if (admin.onRoundEnd) admin.onRoundEnd({ player: player.value, bosses: bossAdmins.value });
   };
   openSummary(false);
   const clearedRogueNodeId = currentAppMode.value !== 'campaign' ? worldMapRef.value?.currentNodeId : null;
@@ -1724,7 +1724,7 @@ async function reloadLevel() {
   };
   const currentBossAdmins = [...bossAdmins.value];
   for (const admin of currentBossAdmins) {
-    if (admin.onRoundEnd) admin.onRoundEnd(bossAdmins.value);
+    if (admin.onRoundEnd) admin.onRoundEnd({ player: player.value, bosses: bossAdmins.value });
   };
   renewBlueprints();
   if (originalTiles.value.length > 0) {
@@ -2930,7 +2930,7 @@ const endRound = async (roundWon: boolean) => {
     });
   }
   bossAdmins.value.forEach(admin => {
-    if (admin.onRoundEnd) admin.onRoundEnd(player.value);
+    if (admin.onRoundEnd) admin.onRoundEnd({ player: player.value, bosses: bossAdmins.value });
   });
   graveyard.value = [];
   lastTurnPieces.value = [];
@@ -2976,10 +2976,8 @@ const endRound = async (roundWon: boolean) => {
     activePieces.value = [];
     originalPieces.value = [];
     player1.value.canPlace = false;
-    player1.value.fogged = false;
     if (player2.value) {
       player2.value.canPlace = false;
-      player2.value.fogged = false;
     }
     showMatchSummary.value = true;
     return;
@@ -3057,13 +3055,12 @@ const endRound = async (roundWon: boolean) => {
     }
   }
   for (const admin of bossAdmins.value) {//only necessary if we keep boss admins
-    admin.onRoundEnd?.();
+    admin.onRoundEnd?.({player: player.value, bosses: bossAdmins.value});
   }
   for (const admin of player.value.admins) {
     admin.onRoundEnd?.();
   }
   player.value.canPlace = false;
-  player.value.fogged = false;
   if (currentAppMode.value !== 'campaign') {
     saveGameState();
   } else {

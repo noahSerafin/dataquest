@@ -2881,7 +2881,7 @@ class Troll extends Piece {
     this.appliesStatuses = ['confused'];
   }
   async special(targetPiece: Piece): Promise<void> {
-    targetPiece.takeDamage(this.getStat('attack')); 
+    targetPiece.takeDamage(this.getStat('attack'));
     if (!targetPiece.immunities.confused) {
       targetPiece.statuses.confused = true;
     }
@@ -4651,6 +4651,7 @@ class Dolls extends Piece {//demote
     newDoll.damageMult = this.damageMult;
     newDoll.movesRemaining = 0;
     newDoll.actions = 0;
+    newDoll.variantName = this.variantName;
     newDoll.hybridName = this.hybridName;
     newDoll.extraUnicode = this.extraUnicode;
     newDoll.hybridIconID = this.hybridIconID;

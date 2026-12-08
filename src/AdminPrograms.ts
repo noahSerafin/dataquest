@@ -49,7 +49,7 @@ export abstract class Admin<
     return {}
   }
 
-  onRoundEnd?(params?: any): void | Promise<void>;
+  onRoundEnd?(params?: { player?: Player; bosses?: Admin[] }): void | Promise<void>;
 
   upgradeBlueprint(bp: PieceBlueprint, stats: Partial<Record<StatKey, number>>): void {
     for (const [key, val] of Object.entries(stats) as [StatKey, number][]) {

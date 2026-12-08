@@ -682,11 +682,9 @@ class Fog extends Admin {
         setTimeout(() => this.isTriggering = false, 500);
         player.fogged = true
     }
-    /*
-    onRoundEnd() {//no access to player
+    onRoundEnd({ player }: { player: Player }) {//no access to player
         player.fogged = false
     }
-    */
 }
 
 class Wilt extends Admin {
@@ -748,9 +746,9 @@ class Nofun extends Admin {
             this.isTriggering = true;
             setTimeout(() => this.isTriggering = false, 500);
         }
-        
+
     }
-    onRoundEnd(player: Player) {
+    onRoundEnd({ player }: { player: Player }) {
         for (const admin of player.admins) {
             admin.disabled = false;
         }
@@ -935,7 +933,7 @@ class Cocktail extends Admin {
     }
     async apply({ player, bosses }: { player: Player, bosses?: Admin[] }) {
         if (!bosses) return;
-        this.onRoundEnd(bosses); // in case previous bosses were not cleared
+        this.onRoundEnd({ bosses: bosses }); // in case previous bosses were not cleared
         this.isTriggering = true;
         setTimeout(() => this.isTriggering = false, 500);
 
@@ -957,7 +955,7 @@ class Cocktail extends Admin {
             bosses.push(b1, b2);
         }
     }
-    onRoundEnd(bosses?: Admin[]) {
+    onRoundEnd({ bosses }: { bosses: Admin[] }) {
         if (!bosses || this.addedBosses.length === 0) return;
         this.addedBosses.forEach(b => {
             const idx = bosses.indexOf(b);

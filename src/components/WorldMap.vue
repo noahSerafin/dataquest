@@ -989,6 +989,9 @@ watch(currentNodeId, () => {
     flex-direction: column;
     user-select: none;
 }
+.node:not(.levelNode):not(.bossNode) .node-inner-content {
+    display: flex;
+}
 
 .bossNode,
 .shopNode {

@@ -10,7 +10,7 @@ import { allBosses, nonStackableBosses } from "./Bosses";
 import type { Admin } from "./AdminPrograms";
 import iconsUrl from "../public/large-spritesheet.png";
 
-export const isSoundEnabled = ref(false);
+export const isSoundEnabled = ref(true);
 
 var audioCtx: AudioContext | null = null;
 var audioBufferCache: Map<string, AudioBuffer> | undefined;

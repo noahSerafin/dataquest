@@ -25,7 +25,7 @@ export const characters: Record<string, Character> = {
     "Buster": new GameCharacter("Buster", 499, "U+1FA97", ""),
     "Pumba": new GameCharacter("Pumba", 500, "U+1F417", ""),
     "Bill": new GameCharacter("Bill", 501, "U+1F3B1", "Shopkeeper"),
-    "Hamuel": new GameCharacter("Hamuel", 502, "U+1F439", "Shopkeeper"),
+    //"Hamuel": new GameCharacter("Hamuel", 502, "U+1F439", "Shopkeeper"),
     "Kim": new GameCharacter("Kim", 503, "U+1F458", ""),
     "Al": new GameCharacter("Al", 504, "U+132CF", "Guide"),
     //"The Goat": new GameCharacter("goated", 505, "U+1F410", ""),

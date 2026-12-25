@@ -226,7 +226,7 @@ class Blood extends Admin {
 class Razor extends Admin {
   static iconID = 310;
   static name = "Razor";
-  static description = "+1 attack to all your placed programs";
+  static description = "+1 attack to all your loaded programs";
   static unicode = "U+1FA92";
   static color = "#ff4040ff";
   static rarity = 3;
@@ -703,7 +703,7 @@ export class Chemistry extends Admin {
 class Aesculapius extends Admin {
   static iconID = 256;
   static name = "Aesculapius";//CADUCEUS, U+2624
-  static description = "All placed programs are immune to poison and disease";
+  static description = "All your programs are immune to poison and disease on load";
   static unicode = "U+2695";
   static color = "#084610ff";
   static rarity = 2;
@@ -943,7 +943,7 @@ export class Backdoor extends Admin {
 class Communism extends Admin {
   static iconID = 297;
   static name = "Communism";
-  static description = "+1 all stats to all placed programs while money is under 5";
+  static description = "+1 all stats to all your programs on load while money is under 5";
   static unicode = "U+262D";
   static color = "#ff0000ff";
   static rarity = 3;
@@ -986,7 +986,7 @@ export class Palette extends Admin {
 class Osiris extends Admin {
   static iconID = 389;
   static name = "Osiris";
-  static description = "+1 attack to all your placed programs each time a program is destroyed";//your own programs?
+  static description = "+1 attack to all your loaded programs each time a program is destroyed";//your own programs?
   static unicode = "U+13080";//horus: "U+1314A";
   static color = "#33073bff";
   static rarity = 6;
@@ -1249,7 +1249,7 @@ class Diamond extends Admin {
 export class Sneakers extends Admin {
   static iconID = 253;
   static name = "Trainers";
-  static description = "+1 moves for all placed programs";
+  static description = "+1 moves for all programs on load";
   static unicode = "U+1F45F";
   static color = "#36c723ff";
   static rarity = 1;
@@ -1307,7 +1307,7 @@ class Lightbulb extends Admin {
 class Feather extends Admin {
   static iconID = 335;
   static name = "Feather";
-  static description = "+3 moves, -1 maxSize for all placed programs";
+  static description = "+3 moves, -1 maxSize for all your programs on load";
   static unicode = "U+1FAB6";
   static color = "#5590ff";
   static rarity = 4;
@@ -1329,7 +1329,7 @@ class Feather extends Admin {
 export class Copier extends Admin {
   static iconID = 359;
   static name = "Copier";
-  static description = "Places a copy of your first placed program 1 space to the right if it is unnocupied";
+  static description = "Places a copy of your first loaded program 1 space to the right if it is unnocupied";
   static unicode = "U+1F4E0";//"U+1F5A8";
   static color = "#a1a1a1";
   static rarity = 5;
@@ -1394,7 +1394,7 @@ export class Copier extends Admin {
 class Telescope extends Admin {
   static iconID = 318;
   static name = "Telescope";//tower
-  static description = "+3 range, -2 moves for all your placed programs";
+  static description = "+3 range, -2 moves for all your programs on load";
   static unicode = "U+1F52D";
   static color = "#000000";
   static rarity = 3;
@@ -1876,7 +1876,7 @@ class Pants extends Admin {
 class Ace extends Admin {
   static iconID = 289;
   static name = "Ace in the hole";
-  static description = "Your last placed program gets +1 to all stats";
+  static description = "Your last loaded program in your inventory gets +1 to all stats";
   static unicode = "U+2660";//"U+1F0A1";
   static color = "rgb(255, 255, 255)";
   static rarity = 3;
@@ -1979,7 +1979,7 @@ class Toilet extends Admin {
 class Harvest extends Admin {
   static iconID = 234;
   static name = "Harvest";
-  static description = "Every 4 turns, +1 max size to all your placed programs";
+  static description = "Every 4 turns, +1 max size to all your loaded programs";
   static unicode = "U+1F33E";
   static color = "#006941";
   static rarity = 1;
@@ -2356,7 +2356,7 @@ class Ring extends Admin {
 class Minerva extends Admin {
   static iconID = 386;
   static name = "Minerva";
-  static description = "+1 range for all your placed programs each time one of your programs is destroyed";//player programs only?
+  static description = "+1 range for all your loaded programs each time one of your programs is destroyed";//player programs only?
   static unicode = "U+1F989";//horus: "U+1314A";
   static color = "rgb(211, 127, 31)";
   static rarity = 6;
@@ -2807,7 +2807,7 @@ class Crash extends Admin {
 export class Skyscraper extends Admin {
   static iconID = 364;
   static name = "Highrise";
-  static description = "Each placed program gains +1 temporary defence for every 2 tiles currently occupied at the end of your turn";//every 3? can make larger to nerf
+  static description = "Each loaded program gains +1 temporary defence for every 2 tiles currently occupied at the end of your turn";//every 3? can make larger to nerf
   static unicode = "U+1F3E2";
   static color = "rgba(140, 209, 218, 1)";
   static rarity = 5;
@@ -3008,7 +3008,7 @@ class Evergreen extends Admin {
 
 
   static name = "Evergreen";
-  static description = "+1 max size to all your placed programs at the every 2 turns";
+  static description = "+1 max size to all your loaded programs at the every 2 turns";
   static unicode = "U+1F332";
   static color = "#042703";
   static rarity = 4;

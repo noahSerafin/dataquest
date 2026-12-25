@@ -131,7 +131,7 @@ export const tutorialDialogue = {
     "node_19": {
       "id": "node_19",
       "speaker": "Al",
-      "text": "Select your knife, move towards the guard and attack it. Every program gets all of its moves each turn, as well as one action (attack or special function). You might find this guard hard to finish off with your knife's current stats. But try and force it into a corner to stop it getting it's tiles back. If you're struggling, you can load in your shield anywhere next to your knife to help corner the guard.",
+      "text": "While you are still at a safe distance from the Guard, I would suggest loading in another program to help you delete it. You may load in an extra program each turn instead of moving or taking action with your already loaded programs. You may move your programs using the arrows next to them. And action (attack or special move) using the controller in the bottom left, or the fast controls on the bottom right of the loaded program. Hotkeys are A to attack, S for special move, and spacebar to end your turn.",
       "choices": [
         {
           "text": "What if I get stuck?",
@@ -185,7 +185,7 @@ export const tutorialDialogue = {
       "id": "node_6",
       "speaker": "Al",
       "elementID": "node_9wnsfvrt4",
-      "text": "That's a shop. It's run by another recruit, Hamuel. They'll let you know more when you visit.",
+      "text": "That's a shop. It's run by another recruit, Rick. They'll let you know more when you visit.",
       "choices": [
         {
           "text": "Thanks, That's all for now",
@@ -201,7 +201,7 @@ export const tutorialDialogue = {
     "s0node_1": {
       "id": "s0node_1",
       "nodeID": "enter:node_9wnsfvrt4",
-      "speaker": "Hamuel",
+      "speaker": "Rick",
       "text": "Welcome to the trainee shop! You can buy as many programs as you like. But consumables and admins are a one time purchase I'm afraid.",
       "choices": [
         {
@@ -219,7 +219,7 @@ export const tutorialDialogue = {
     },
     "s0node_2": {
       "id": "s0node_2",
-      "speaker": "Hamuel",
+      "speaker": "Rick",
       "text": "Admins are programs that run passively in the background, they take up admin slots instead of inventory memory. You can currently hold up to 4. Depending on what triggers them, you will get different bonuses. Some might modify you programs when you load them, some might generate extra money from completed nodes, and some might drastically change the way programs behave.",
       "choices": [
         {
@@ -233,7 +233,7 @@ export const tutorialDialogue = {
     },
     "s0node_3": {
       "id": "s0node_3",
-      "speaker": "Hamuel",
+      "speaker": "Rick",
       "text": "Consumables are single use pieces of software. They can either modify programs in your inventory, programs inside a node, or your own operating system, like increasing your current memory.",
       "choices": [
         {
